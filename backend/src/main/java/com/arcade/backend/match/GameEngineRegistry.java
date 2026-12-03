@@ -1,6 +1,7 @@
 package com.arcade.backend.match;
 
 import com.arcade.backend.engine.GameEngine;
+import com.arcade.backend.engine.connectfour.ConnectFourGameEngine;
 import com.arcade.backend.engine.dummy.DummyGameEngine;
 import com.arcade.backend.engine.tictactoe.TicTacToeGameEngine;
 import com.arcade.backend.lobby.GameType;
@@ -23,6 +24,9 @@ public class GameEngineRegistry {
     TicTacToeGameEngine ticTacToe = new TicTacToeGameEngine();
     engines.put(GameType.TIC_TAC_TOE, ticTacToe);
     enginesById.put(ticTacToe.gameId(), ticTacToe);
+    // CONNECT_FOUR rooms keep the dummy engine until the move payload is in the shared contract.
+    ConnectFourGameEngine connectFour = new ConnectFourGameEngine();
+    enginesById.put(connectFour.gameId(), connectFour);
   }
 
   public GameEngineRegistry(Map<GameType, GameEngine<?, ?, String>> customEngines) {
