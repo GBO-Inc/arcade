@@ -1,6 +1,7 @@
 package com.arcade.backend.match;
 
 import com.arcade.backend.lobby.GameType;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -18,13 +19,15 @@ public class Match<TState, TMove> {
   private final List<String> players;
   private final MatchStateMachine stateMachine;
   private final Set<String> connectedPlayers = new HashSet<>();
-  private final List<TMove> moves = new ArrayList<>();
+  private final List<PlayedMove<TMove>> moves = new ArrayList<>();
   private final ReentrantLock lock = new ReentrantLock();
 
   private TState state;
   private String currentTurnPlayerId;
   private boolean resultPublished = false;
   private ScheduledFuture<?> disconnectTimeoutTask;
+  private Instant startedAt;
+  private Instant finishedAt;
 
   public Match(
       UUID id, long roomId, GameType gameType, List<String> orderedPlayers, TState initialState) {
@@ -73,7 +76,22 @@ public class Match<TState, TMove> {
   }
 
   public List<TMove> getMoves() {
+    return moves.stream().map(PlayedMove::move).toList();
+  }
+
+  /** The moves in the order they were played, with who played them and when. */
+  public List<PlayedMove<TMove>> getPlayedMoves() {
     return Collections.unmodifiableList(moves);
+  }
+
+  /** When both players were first connected; null if the match never started. */
+  public Instant getStartedAt() {
+    return startedAt;
+  }
+
+  /** When the match finished or was abandoned; null while it is live. */
+  public Instant getFinishedAt() {
+    return finishedAt;
   }
 
   public Set<String> getConnectedPlayers() {
@@ -85,7 +103,7 @@ public class Match<TState, TMove> {
     return status == MatchStatus.FINISHED || status == MatchStatus.ABANDONED;
   }
 
-  public void markPlayerConnected(String playerId) {
+  public void markPlayerConnected(String playerId, Instant now) {
     if (!players.contains(playerId)) {
       throw new IllegalArgumentException("Player is not part of this match: " + playerId);
     }
@@ -97,6 +115,7 @@ public class Match<TState, TMove> {
     if (stateMachine.getCurrentState() == MatchStatus.WAITING
         && connectedPlayers.containsAll(players)) {
       stateMachine.transitionTo(MatchStatus.IN_PROGRESS);
+      startedAt = now;
     }
   }
 
@@ -125,21 +144,23 @@ public class Match<TState, TMove> {
     }
   }
 
-  public void recordMove(TMove move, TState newState) {
-    this.moves.add(move);
+  public void recordMove(TMove move, TState newState, Instant playedAt) {
+    this.moves.add(new PlayedMove<>(currentTurnPlayerId, move, playedAt));
     this.state = newState;
     this.currentTurnPlayerId =
         players.get(0).equals(currentTurnPlayerId) ? players.get(1) : players.get(0);
   }
 
-  public void finish() {
+  public void finish(Instant now) {
     cancelDisconnectTimeout();
     stateMachine.transitionTo(MatchStatus.FINISHED);
+    finishedAt = now;
   }
 
-  public void abandon() {
+  public void abandon(Instant now) {
     cancelDisconnectTimeout();
     stateMachine.transitionTo(MatchStatus.ABANDONED);
+    finishedAt = now;
   }
 
   /** Ensures final result publication happens at most once per match. */

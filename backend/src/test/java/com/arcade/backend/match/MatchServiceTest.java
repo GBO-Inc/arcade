@@ -7,10 +7,13 @@ import com.arcade.backend.engine.dummy.DummyGameEngine;
 import com.arcade.backend.engine.dummy.DummyMove;
 import com.arcade.backend.engine.dummy.DummyState;
 import com.arcade.backend.lobby.GameType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -30,6 +33,8 @@ class MatchServiceTest {
   private GameEngineRegistry registry;
   private InMemoryMatchResultStore resultStore;
   private RecordingEventPublisher eventPublisher;
+  private RecordingFinishedMatchStore finishedMatches;
+  private MatchRecorder recorder;
   private MatchService service;
 
   @BeforeEach
@@ -38,12 +43,16 @@ class MatchServiceTest {
     registry = new GameEngineRegistry(Map.of(GameType.TIC_TAC_TOE, new DummyGameEngine()));
     resultStore = new InMemoryMatchResultStore();
     eventPublisher = new RecordingEventPublisher();
+    finishedMatches = new RecordingFinishedMatchStore();
+    recorder = new MatchRecorder(finishedMatches, new ObjectMapper());
     service =
         new MatchService(
             repository,
             registry,
             resultStore,
             eventPublisher,
+            recorder,
+            Clock.systemUTC(),
             Duration.ofSeconds(30),
             new FixedBooleanRandom(true));
   }
@@ -76,6 +85,8 @@ class MatchServiceTest {
             registry,
             resultStore,
             eventPublisher,
+            recorder,
+            Clock.systemUTC(),
             Duration.ofSeconds(30),
             new FixedBooleanRandom(true));
     MatchService secondStarts =
@@ -84,6 +95,8 @@ class MatchServiceTest {
             registry,
             resultStore,
             eventPublisher,
+            recorder,
+            Clock.systemUTC(),
             Duration.ofSeconds(30),
             new FixedBooleanRandom(false));
 
@@ -200,6 +213,14 @@ class MatchServiceTest {
     assertThat(published.players()).containsExactly("101", "202");
 
     assertThat(repository.count()).isZero();
+
+    assertThat(finishedMatches.saved).hasSize(1);
+    FinishedMatch recorded = finishedMatches.saved.get(0);
+    assertThat(recorded.id()).isEqualTo(match.getId());
+    assertThat(recorded.result()).isEqualTo(MatchEndReason.WIN);
+    assertThat(recorded.moves()).hasSize(5);
+    assertThat(recorded.startedAt()).isNotNull();
+    assertThat(recorded.finishedAt()).isAfterOrEqualTo(recorded.startedAt());
 
     assertThatThrownBy(() -> service.submitMove(match.getId(), "202", new DummyMove("202")))
         .isInstanceOf(MatchException.class)
@@ -328,6 +349,8 @@ class MatchServiceTest {
             registry,
             resultStore,
             eventPublisher,
+            recorder,
+            Clock.systemUTC(),
             Duration.ofMillis(80),
             new FixedBooleanRandom(true));
 
@@ -377,6 +400,20 @@ class MatchServiceTest {
     @Override
     public void publishMatchEnded(MatchFinalResult result) {
       published.add(result);
+    }
+  }
+
+  private static final class RecordingFinishedMatchStore implements FinishedMatchStore {
+    private final List<FinishedMatch> saved = new CopyOnWriteArrayList<>();
+
+    @Override
+    public void save(FinishedMatch match) {
+      saved.add(match);
+    }
+
+    @Override
+    public Optional<FinishedMatch> findById(UUID matchId) {
+      return saved.stream().filter(m -> m.id().equals(matchId)).findFirst();
     }
   }
 

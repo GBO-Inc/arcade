@@ -32,11 +32,13 @@ class DevUserSeederIT extends AbstractIntegrationTest {
 
   @BeforeEach
   void startWithoutUsers() {
+    jdbcTemplate.update("delete from matches");
     jdbcTemplate.update("delete from users");
   }
 
   @AfterEach
   void deleteUsers() {
+    jdbcTemplate.update("delete from matches");
     jdbcTemplate.update("delete from users");
   }
 
