@@ -210,6 +210,14 @@ describe('MatchPage', () => {
         screen.getByRole('grid', { name: 'Tic-tac-toe board' }),
       ).toBeVisible();
     });
+
+    it('shows a clear error for a match with an unregistered game ID', async () => {
+      await openMatch({ ...MATCH, gameType: 'UNREGISTERED_GAME' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'No board is registered for UNREGISTERED_GAME.',
+      );
+    });
   });
 
   describe('turn indicator', () => {

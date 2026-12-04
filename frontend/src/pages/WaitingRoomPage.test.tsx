@@ -149,6 +149,16 @@ describe('WaitingRoomPage', () => {
     expect(screen.getByText('Tic-Tac-Toe')).toBeVisible();
   });
 
+  it('uses the game ID as a safe label when the game is not registered', async () => {
+    mockApi({
+      userId: 7,
+      room: { ...FULL_ROOM, gameType: 'UNREGISTERED_GAME' },
+    });
+    renderRoom();
+
+    expect(await screen.findByText('UNREGISTERED_GAME')).toBeVisible();
+  });
+
   it('shows an empty seat placeholder and keeps Ready disabled until the room is full', async () => {
     mockApi({
       userId: 7,

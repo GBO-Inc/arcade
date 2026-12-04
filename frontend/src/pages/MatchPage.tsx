@@ -4,7 +4,7 @@ import { playerName } from '../components/match/playerName';
 import { ResultDialog } from '../components/match/ResultDialog';
 import { TurnIndicator } from '../components/match/TurnIndicator';
 import { Toast } from '../components/ui';
-import { BoardSlot } from '../games/boardRegistry';
+import { BoardSlot } from '../games/BoardSlot';
 import type { MatchState } from '../games/matchTypes';
 import { useAuth } from '../hooks/auth';
 import { useSocket } from '../hooks/socket';

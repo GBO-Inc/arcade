@@ -1,7 +1,9 @@
 // Mirrors the match messages in docs/realtime-contract.md. SCRUM-76 moves these into the shared
 // contract folder.
 
-export type GameType = 'TIC_TAC_TOE' | 'CONNECT_FOUR' | 'CHECKERS';
+import type { GameType } from '../contract/rest';
+
+export type { GameType } from '../contract/rest';
 
 export type MatchStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED' | 'ABANDONED';
 
@@ -41,12 +43,6 @@ export interface MatchErrorMessage {
   message: string;
   matchId: string;
 }
-
-export const GAME_LABELS: Record<GameType, string> = {
-  TIC_TAC_TOE: 'Tic-tac-toe',
-  CONNECT_FOUR: 'Connect four',
-  CHECKERS: 'Checkers',
-};
 
 function isObject(body: unknown): body is Record<string, unknown> {
   return typeof body === 'object' && body !== null;

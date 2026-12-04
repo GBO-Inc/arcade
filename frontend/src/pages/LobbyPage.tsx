@@ -3,14 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import {
   createRoom,
-  GAMES as games,
   joinRoom,
   listRooms,
   ROOM_CODE_PATTERN,
-  type GameType,
   type Room,
 } from '../api/rooms';
 import { Button, Card, Dialog, TextField, Toast } from '../components/ui';
+import { GamePicker } from '../games/GamePicker';
+import { getGameDisplayName, listGames } from '../games/boardRegistry';
 import { useSocket } from '../hooks/socket';
 
 function noticeFrom(state: unknown) {
@@ -48,7 +48,9 @@ export function LobbyPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [selectedGame, setSelectedGame] = useState<GameType>('TIC_TAC_TOE');
+  const [selectedGame, setSelectedGame] = useState<string | null>(
+    () => listGames()[0]?.id ?? null,
+  );
   const [createPending, setCreatePending] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -122,6 +124,10 @@ export function LobbyPage() {
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCreateError(null);
+    if (!selectedGame) {
+      setCreateError('No games are available to create a room.');
+      return;
+    }
     setCreatePending(true);
     try {
       const room = await createRoom(selectedGame);
@@ -198,7 +204,7 @@ export function LobbyPage() {
     }
     setCreateDialogOpen(false);
     setCreateError(null);
-    setSelectedGame('TIC_TAC_TOE');
+    setSelectedGame(listGames()[0]?.id ?? null);
   }
 
   const disconnected = status === 'reconnecting' || status === 'offline';
@@ -218,6 +224,8 @@ export function LobbyPage() {
           Lost connection to the server. Room updates may be delayed.
         </div>
       )}
+
+      <GamePicker />
 
       <section aria-labelledby="open-rooms-heading" className="space-y-ui-3">
         <h2 id="open-rooms-heading" className="text-ui-lg font-semibold">
@@ -250,8 +258,7 @@ export function LobbyPage() {
                 <Card className="flex flex-wrap items-center justify-between gap-ui-4">
                   <div className="space-y-ui-1">
                     <h3 className="font-semibold">
-                      {games.find((game) => game.type === room.gameType)
-                        ?.label ?? room.gameType}
+                      {getGameDisplayName(room.gameType)}
                     </h3>
                     <p className="text-ui-sm text-ui-muted">
                       Created by {room.creatorName}
@@ -315,23 +322,10 @@ export function LobbyPage() {
         onClose={closeCreateDialog}
       >
         <form noValidate className="space-y-ui-4" onSubmit={handleCreate}>
-          <fieldset className="space-y-ui-2">
-            <legend className="text-ui-sm font-medium text-ui-text">
-              Choose a game
-            </legend>
-            {games.map((game) => (
-              <label key={game.type} className="flex items-center gap-ui-2">
-                <input
-                  type="radio"
-                  name="gameType"
-                  value={game.type}
-                  checked={selectedGame === game.type}
-                  onChange={() => setSelectedGame(game.type)}
-                />
-                <span>{game.label}</span>
-              </label>
-            ))}
-          </fieldset>
+          <GamePicker
+            selectedGameId={selectedGame ?? undefined}
+            onSelect={setSelectedGame}
+          />
           {createError && (
             <p role="alert" className="text-ui-error">
               {createError}

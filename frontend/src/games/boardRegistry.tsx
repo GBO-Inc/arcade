@@ -1,6 +1,7 @@
-import type { ComponentType } from 'react';
-import { GAME_LABELS, type GameType, type MatchState } from './matchTypes';
+import { isValidElement, type ComponentType, type ReactNode } from 'react';
+import type { GameType, MatchState } from './matchTypes';
 import { TicTacToeBoard } from './TicTacToeBoard';
+
 export interface BoardProps {
   match: MatchState;
   myPlayerId: string;
@@ -10,21 +11,97 @@ export interface BoardProps {
   lastMove?: unknown;
 }
 
-// SCRUM-47 replaces this with the real registry.
-const boards: Partial<Record<GameType, ComponentType<BoardProps>>> = {
-  TIC_TAC_TOE: TicTacToeBoard,
+export interface GameEntry {
+  displayName: string;
+  rulesSummary: string;
+  icon: ReactNode;
+  board: ComponentType<BoardProps>;
+  minPlayers: number;
+  maxPlayers: number;
+}
+
+export const games: Record<string, GameEntry> = {
+  TIC_TAC_TOE: {
+    displayName: 'Tic-Tac-Toe',
+    rulesSummary: 'Place three marks in a row to win.',
+    icon: (
+      <span
+        aria-hidden="true"
+        className="inline-flex size-ui-10 items-center justify-center rounded-ui-md bg-ui-primary-surface font-bold text-ui-primary"
+      >
+        X O
+      </span>
+    ),
+    board: TicTacToeBoard,
+    minPlayers: 2,
+    maxPlayers: 2,
+  },
 };
 
-/** Renders the board registered for the match's game type, or a placeholder. */
-export function BoardSlot(props: BoardProps) {
-  const { gameType } = props.match;
-  const Board = boards[gameType];
-  if (!Board) {
-    return (
-      <p className="py-ui-8 text-center text-ui-muted">
-        Board for {GAME_LABELS[gameType]} coming soon
-      </p>
-    );
+export interface ListedGame extends GameEntry {
+  id: GameType;
+}
+
+export function listGames(): ListedGame[] {
+  return Object.entries(games).map(([id, game]) => ({ id, ...game }));
+}
+
+export function getGame(gameId: GameType): GameEntry | undefined {
+  return Object.prototype.hasOwnProperty.call(games, gameId)
+    ? games[gameId]
+    : undefined;
+}
+
+export function getGameDisplayName(gameId: GameType): string {
+  return getGame(gameId)?.displayName ?? gameId;
+}
+
+export function validateGameRegistry(registry: unknown): void {
+  if (!isRecord(registry)) {
+    throw new TypeError('Game registry must be an object');
   }
-  return <Board {...props} />;
+
+  for (const [gameId, value] of Object.entries(registry)) {
+    if (!isRecord(value)) {
+      throw new TypeError(`Game "${gameId}" must have a registry entry`);
+    }
+
+    if (!isBoardComponent(value.board)) {
+      throw new TypeError(`Game "${gameId}" must have a board component`);
+    }
+    if (
+      typeof value.displayName !== 'string' ||
+      value.displayName.trim() === '' ||
+      typeof value.rulesSummary !== 'string' ||
+      value.rulesSummary.trim() === '' ||
+      !isValidElement(value.icon) ||
+      typeof value.minPlayers !== 'number' ||
+      !Number.isInteger(value.minPlayers) ||
+      value.minPlayers < 1 ||
+      typeof value.maxPlayers !== 'number' ||
+      !Number.isInteger(value.maxPlayers) ||
+      value.maxPlayers < value.minPlayers
+    ) {
+      throw new TypeError(`Game "${gameId}" has invalid registry metadata`);
+    }
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isBoardComponent(value: unknown): boolean {
+  if (typeof value === 'function') {
+    return true;
+  }
+  if (!isRecord(value) || typeof value.$$typeof !== 'symbol') {
+    return false;
+  }
+
+  return (
+    value.$$typeof === Symbol.for('react.forward_ref') ||
+    value.$$typeof === Symbol.for('react.lazy') ||
+    value.$$typeof === Symbol.for('react.memo')
+  );
 }

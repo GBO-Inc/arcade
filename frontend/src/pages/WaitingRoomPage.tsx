@@ -4,13 +4,13 @@ import { colourName } from '../api/profile';
 import { ApiError } from '../api/client';
 import {
   closeRoom,
-  GAMES,
   leaveRoom,
   setReady,
   type RoomDetail,
   type RoomSeat,
 } from '../api/rooms';
 import { Button, Card } from '../components/ui';
+import { getGameDisplayName } from '../games/boardRegistry';
 import { useAuth } from '../hooks/auth';
 import { useWaitingRoom } from '../hooks/useWaitingRoom';
 
@@ -118,10 +118,7 @@ function WaitingRoomView({
     <div className="mx-auto max-w-2xl space-y-ui-6">
       <header className="space-y-ui-2">
         <h1 className="text-ui-2xl font-bold">Waiting room</h1>
-        <p className="text-ui-muted">
-          {GAMES.find((game) => game.type === room.gameType)?.label ??
-            room.gameType}
-        </p>
+        <p className="text-ui-muted">{getGameDisplayName(room.gameType)}</p>
       </header>
 
       <RoomCode code={room.code} />
