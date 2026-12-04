@@ -47,6 +47,7 @@ class AuthIT extends AbstractIntegrationTest {
 
   @AfterEach
   void deleteUsers() {
+    jdbcTemplate.update("delete from matches");
     jdbcTemplate.update("delete from users");
   }
 

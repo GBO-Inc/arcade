@@ -5,6 +5,7 @@ import com.arcade.backend.engine.MatchResult;
 import com.arcade.backend.engine.MoveResult;
 import com.arcade.backend.lobby.GameType;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +26,8 @@ public class MatchService implements DisposableBean {
   private final GameEngineRegistry engineRegistry;
   private final MatchResultStore resultStore;
   private final MatchEventPublisher eventPublisher;
+  private final MatchRecorder recorder;
+  private final Clock clock;
   private final Duration disconnectTimeout;
   private final RandomGenerator random;
   private final ScheduledExecutorService scheduler;
@@ -35,12 +38,16 @@ public class MatchService implements DisposableBean {
       GameEngineRegistry engineRegistry,
       MatchResultStore resultStore,
       MatchEventPublisher eventPublisher,
+      MatchRecorder recorder,
+      Clock clock,
       @Value("${arcade.match.disconnect-timeout:30s}") Duration disconnectTimeout) {
     this(
         matches,
         engineRegistry,
         resultStore,
         eventPublisher,
+        recorder,
+        clock,
         disconnectTimeout,
         new SecureRandom());
   }
@@ -50,12 +57,16 @@ public class MatchService implements DisposableBean {
       GameEngineRegistry engineRegistry,
       MatchResultStore resultStore,
       MatchEventPublisher eventPublisher,
+      MatchRecorder recorder,
+      Clock clock,
       Duration disconnectTimeout,
       RandomGenerator random) {
     this.matches = matches;
     this.engineRegistry = engineRegistry;
     this.resultStore = resultStore;
     this.eventPublisher = eventPublisher;
+    this.recorder = recorder;
+    this.clock = clock;
     this.disconnectTimeout = disconnectTimeout;
     this.random = random;
     this.scheduler =
@@ -95,7 +106,7 @@ public class MatchService implements DisposableBean {
           match.getLock().lock();
           try {
             if (match.getStatus() == MatchStatus.WAITING) {
-              match.abandon();
+              match.abandon(clock.instant());
               // It never started, so there is no result to save; just free the memory.
               matches.deleteById(match.getId());
             }
@@ -115,7 +126,7 @@ public class MatchService implements DisposableBean {
       if (match.isTerminal()) {
         throw MatchException.notInProgress();
       }
-      match.markPlayerConnected(playerId);
+      match.markPlayerConnected(playerId, clock.instant());
       matches.save(match);
       return MatchStateResponse.from(match);
     } finally {
@@ -172,11 +183,11 @@ public class MatchService implements DisposableBean {
         throw MatchException.invalidMove(moveResult.rejectionReason());
       }
 
-      match.recordMove(move, moveResult.newState());
+      match.recordMove(move, moveResult.newState(), clock.instant());
 
       MatchResult<String> outcome = engine.result(moveResult.newState());
       if (outcome.status() != MatchResult.Status.ONGOING) {
-        match.finish();
+        match.finish(clock.instant());
         MatchStateResponse finalSnapshot = MatchStateResponse.from(match);
         eventPublisher.publishMoveApplied(new MatchMoveEvent(finalSnapshot, move, playerId));
         finalizeMatch(match, toFinalResult(match, outcome));
@@ -222,7 +233,7 @@ public class MatchService implements DisposableBean {
             if (match.isTerminal() || !match.areAllPlayersDisconnected()) {
               return;
             }
-            match.abandon();
+            match.abandon(clock.instant());
             MatchFinalResult abandonedResult =
                 new MatchFinalResult(
                     match.getId(),
@@ -244,6 +255,7 @@ public class MatchService implements DisposableBean {
       resultStore.save(finalResult);
       eventPublisher.publishMatchEnded(finalResult);
       matches.deleteById(match.getId());
+      recorder.record(match, finalResult);
     }
   }
 

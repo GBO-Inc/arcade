@@ -45,6 +45,7 @@ class RoomIT extends AbstractIntegrationTest {
   void deleteData() {
     jdbcTemplate.update("delete from room_members");
     jdbcTemplate.update("delete from rooms");
+    jdbcTemplate.update("delete from matches");
     jdbcTemplate.update("delete from users");
   }
 

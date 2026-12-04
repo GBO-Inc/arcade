@@ -32,6 +32,7 @@ flowchart LR
 - `MatchService` owns match lifecycle and serialized state transitions. `MatchStateMachine` tracks waiting, in-progress, finished and abandoned states.
 - Game engines implement the shared engine contract and receive state and moves as immutable Java records. Engines validate and apply moves without database, clock or network access.
 - PostgreSQL stores Flyway-managed application data. Match state, disconnect handling and match-result publication are managed by the backend match components.
+- Live matches are kept in memory. When a match ends, `MatchRecorder` writes it once to `matches`, `match_players` and `match_moves` (one transaction, moves as JSON in play order). A failed save is retried once and then logged; the players still get their result.
 
 ## One-move data flow
 
