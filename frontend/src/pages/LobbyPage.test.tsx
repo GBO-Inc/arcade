@@ -91,7 +91,18 @@ describe('LobbyPage', () => {
     const fetchMock = vi.mocked(fetch);
     renderLobby();
 
-    expect(await screen.findByText('Tic-Tac-Toe')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Tic-Tac-Toe' }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Open rooms' })).getByRole(
+        'heading',
+        { name: 'Tic-Tac-Toe' },
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Place three marks in a row to win.'),
+    ).toBeVisible();
     expect(screen.getByText('Created by Alice')).toBeVisible();
     expect(screen.getByText('1/2 seats')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Join' })).toBeVisible();
@@ -115,11 +126,20 @@ describe('LobbyPage', () => {
 
     expect(screen.getByRole('dialog', { name: 'Create room' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Tic-Tac-Toe' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Connect Four' })).toBeVisible();
-    expect(screen.getByRole('radio', { name: 'Checkers' })).toBeVisible();
+    expect(
+      screen.queryByRole('radio', { name: 'Connect Four' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('radio', { name: 'Checkers' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Place three marks in a row to win.',
+      ),
+    ).toBeVisible();
   });
 
-  it('creates a selected game and opens its waiting room', async () => {
+  it('creates the selected registered game and opens its waiting room', async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockImplementation(
       (input: RequestInfo | URL, init?: RequestInit) => {
@@ -136,7 +156,6 @@ describe('LobbyPage', () => {
     renderLobby();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Create room' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Checkers' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: 'Create room',
@@ -148,7 +167,7 @@ describe('LobbyPage', () => {
       '/api/rooms',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ gameType: 'CHECKERS' }),
+        body: JSON.stringify({ gameType: 'TIC_TAC_TOE' }),
       }),
     );
   });
@@ -292,7 +311,7 @@ describe('LobbyPage', () => {
       return Promise.resolve(jsonResponse(currentRooms));
     });
     renderLobby();
-    await screen.findByText('Tic-Tac-Toe');
+    await screen.findByText('Created by Alice');
     await connectSocket();
 
     currentRooms = [ROOM_TWO];
@@ -302,8 +321,8 @@ describe('LobbyPage', () => {
       });
     });
 
-    expect(await screen.findByText('Checkers')).toBeVisible();
-    expect(screen.queryByText('Tic-Tac-Toe')).not.toBeInTheDocument();
+    expect(await screen.findByText('Created by Bob')).toBeVisible();
+    expect(screen.queryByText('Created by Alice')).not.toBeInTheDocument();
 
     currentRooms = [];
     act(() => {
@@ -313,7 +332,7 @@ describe('LobbyPage', () => {
     });
 
     expect(await screen.findByText('No open rooms right now.')).toBeVisible();
-    expect(screen.queryByText('Checkers')).not.toBeInTheDocument();
+    expect(screen.queryByText('Created by Bob')).not.toBeInTheDocument();
   });
 
   it('shows loading and fetch error states with a retry option', async () => {
@@ -352,7 +371,7 @@ describe('LobbyPage', () => {
       return Promise.resolve(jsonResponse(currentRooms));
     });
     renderLobby();
-    await screen.findByText('Tic-Tac-Toe');
+    await screen.findByText('Created by Alice');
     await connectSocket();
     await waitFor(() => {
       expect(
@@ -371,7 +390,22 @@ describe('LobbyPage', () => {
     });
     act(() => FakeStompClient.latest.connect());
 
-    expect(await screen.findByText('Checkers')).toBeVisible();
-    expect(screen.queryByText('Tic-Tac-Toe')).not.toBeInTheDocument();
+    expect(await screen.findByText('Created by Bob')).toBeVisible();
+    expect(screen.queryByText('Created by Alice')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the backend game ID for a room with an unregistered game', async () => {
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/me')) {
+        return Promise.resolve(jsonResponse({ id: 7 }));
+      }
+      return Promise.resolve(
+        jsonResponse([{ ...ROOM, gameType: 'UNREGISTERED_GAME' }]),
+      );
+    });
+    renderLobby();
+
+    expect(await screen.findByText('UNREGISTERED_GAME')).toBeVisible();
   });
 });

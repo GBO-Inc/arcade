@@ -1,4 +1,4 @@
-export type GameType = 'TIC_TAC_TOE' | 'CONNECT_FOUR' | 'CHECKERS';
+export type GameType = string;
 
 export interface RegisterRequest {
   username: string;

@@ -1,13 +1,8 @@
 import { apiClient } from './client';
+import type { GameType } from '../contract/rest';
 
-export type GameType = 'TIC_TAC_TOE' | 'CONNECT_FOUR' | 'CHECKERS';
+export type { GameType } from '../contract/rest';
 export type RoomStatus = 'OPEN' | 'FULL' | 'STARTED' | 'CLOSED';
-
-export const GAMES: { type: GameType; label: string }[] = [
-  { type: 'TIC_TAC_TOE', label: 'Tic-Tac-Toe' },
-  { type: 'CONNECT_FOUR', label: 'Connect Four' },
-  { type: 'CHECKERS', label: 'Checkers' },
-];
 
 export interface Room {
   id: number;
