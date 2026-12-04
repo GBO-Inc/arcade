@@ -35,6 +35,6 @@ Write unit tests for your engine. The engine itself must reject illegal moves, i
 Create a board component in `frontend/src/games/` that accepts `BoardProps` from `boardRegistry.tsx`. It renders the server-provided match state and sends moves through `onMove`; the server remains authoritative.
 
 ### 5. Register the game
-Add one entry for the game ID to `games` in `frontend/src/games/boardRegistry.tsx`. Provide `displayName`, `rulesSummary`, `icon`, `board`, `minPlayers` and `maxPlayers`. The lobby picker, room labels and match board slot read from this registry, so no other frontend file needs a game-specific change.
+Add one entry for the game ID to `games` in `frontend/src/games/boardRegistry.tsx`. Provide `displayName`, `rulesSummary`, `icon`, `board`, `minPlayers` and `maxPlayers`. The lobby picker, room labels and match board slot read from this registry, so no other frontend file needs a game-specific change. The game ID itself must already be in the backend `GameType` enum and in `GameType` in `frontend/src/contract/rest.ts`; adding it there is a shared contract change (see `CONTRIBUTING.md`).
 
 Run the frontend registry unit test with `cd frontend && npm test -- src/games/boardRegistry.test.tsx` to verify every entry has a board component and valid metadata.

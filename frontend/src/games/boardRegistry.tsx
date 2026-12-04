@@ -20,7 +20,8 @@ export interface GameEntry {
   maxPlayers: number;
 }
 
-export const games: Record<string, GameEntry> = {
+/** Game types without an entry are not offered in the picker and have no board yet. */
+export const games: Partial<Record<GameType, GameEntry>> = {
   TIC_TAC_TOE: {
     displayName: 'Tic-Tac-Toe',
     rulesSummary: 'Place three marks in a row to win.',
@@ -43,16 +44,20 @@ export interface ListedGame extends GameEntry {
 }
 
 export function listGames(): ListedGame[] {
-  return Object.entries(games).map(([id, game]) => ({ id, ...game }));
+  return (Object.keys(games) as GameType[]).flatMap((id) => {
+    const game = games[id];
+    return game ? [{ id, ...game }] : [];
+  });
 }
 
-export function getGame(gameId: GameType): GameEntry | undefined {
+/** Takes a plain string because the server may send a game this client does not know yet. */
+export function getGame(gameId: string): GameEntry | undefined {
   return Object.prototype.hasOwnProperty.call(games, gameId)
-    ? games[gameId]
+    ? games[gameId as GameType]
     : undefined;
 }
 
-export function getGameDisplayName(gameId: GameType): string {
+export function getGameDisplayName(gameId: string): string {
   return getGame(gameId)?.displayName ?? gameId;
 }
 

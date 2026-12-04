@@ -1,8 +1,9 @@
 import { listGames } from './boardRegistry';
+import type { GameType } from './matchTypes';
 
 interface GamePickerProps {
-  selectedGameId?: string;
-  onSelect?: (gameId: string) => void;
+  selectedGameId?: GameType;
+  onSelect?: (gameId: GameType) => void;
 }
 
 function playerRange(minPlayers: number, maxPlayers: number) {

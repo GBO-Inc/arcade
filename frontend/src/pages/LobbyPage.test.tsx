@@ -91,8 +91,12 @@ describe('LobbyPage', () => {
     const fetchMock = vi.mocked(fetch);
     renderLobby();
 
+    expect(await screen.findByText('Created by Alice')).toBeVisible();
     expect(
-      await screen.findByRole('heading', { name: 'Tic-Tac-Toe' }),
+      within(screen.getByRole('region', { name: 'Available games' })).getByRole(
+        'heading',
+        { name: 'Tic-Tac-Toe' },
+      ),
     ).toBeVisible();
     expect(
       within(screen.getByRole('region', { name: 'Open rooms' })).getByRole(

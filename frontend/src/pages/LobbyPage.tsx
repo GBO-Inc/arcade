@@ -6,6 +6,7 @@ import {
   joinRoom,
   listRooms,
   ROOM_CODE_PATTERN,
+  type GameType,
   type Room,
 } from '../api/rooms';
 import { Button, Card, Dialog, TextField, Toast } from '../components/ui';
@@ -48,7 +49,7 @@ export function LobbyPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [selectedGame, setSelectedGame] = useState<string | null>(
+  const [selectedGame, setSelectedGame] = useState<GameType | null>(
     () => listGames()[0]?.id ?? null,
   );
   const [createPending, setCreatePending] = useState(false);
