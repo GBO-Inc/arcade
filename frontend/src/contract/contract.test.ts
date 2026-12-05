@@ -7,6 +7,7 @@ import type {
   EchoResponse,
   ErrorMessage,
   IncomingMessage,
+  LeaderboardResponse,
   MatchFinalResult,
   MatchMoveEvent,
   MatchMoveRequest,
@@ -17,6 +18,16 @@ import type {
   RoomListChangedEvent,
   RoomUpdatedEvent,
 } from './index';
+
+const isLeaderboardEntry = (v: unknown): boolean =>
+  isRecord(v) &&
+  isNumber(v.rank) &&
+  isNumber(v.userId) &&
+  isString(v.displayName) &&
+  isNumber(v.wins) &&
+  isNumber(v.losses) &&
+  isNumber(v.draws) &&
+  isNumber(v.gamesPlayed);
 
 type Validator = (value: unknown) => boolean;
 
@@ -120,6 +131,12 @@ const VALIDATORS: Record<string, Validator> = {
     isString(v.serverTime),
   RoomListChangedEvent: (v): v is RoomListChangedEvent =>
     isRecord(v) && v.type === 'ROOM_LIST_CHANGED',
+  LeaderboardResponse: (v): v is LeaderboardResponse =>
+    isRecord(v) &&
+    isString(v.game) &&
+    Array.isArray(v.entries) &&
+    v.entries.every(isLeaderboardEntry) &&
+    (v.me === null || isLeaderboardEntry(v.me)),
 };
 
 function extractExamples(markdownText: string) {

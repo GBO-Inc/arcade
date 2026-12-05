@@ -205,6 +205,11 @@ describe('authentication', () => {
       if (localStorage.getItem(ACCESS_TOKEN_KEY) === 'expired-token') {
         return Promise.resolve(jsonResponse({}, 401));
       }
+      if (url.includes('/api/leaderboard')) {
+        return Promise.resolve(
+          jsonResponse({ game: 'TIC_TAC_TOE', entries: [], me: null }),
+        );
+      }
       return Promise.resolve(jsonResponse({ id: 7, username: 'player1' }));
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -244,7 +249,9 @@ describe('authentication', () => {
           jsonResponse(
             String(input).endsWith('/api/rooms')
               ? []
-              : { id: 7, username: 'player1' },
+              : String(input).includes('/api/leaderboard')
+                ? { game: 'TIC_TAC_TOE', entries: [], me: null }
+                : { id: 7, username: 'player1' },
           ),
         ),
       );
