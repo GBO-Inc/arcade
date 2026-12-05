@@ -37,7 +37,9 @@ describe('App routing', () => {
           ? IN_PROGRESS_MATCH
           : url.endsWith('/api/rooms')
             ? []
-            : { id: 1 };
+            : url.includes('/api/leaderboard')
+              ? { game: 'TIC_TAC_TOE', entries: [], me: null }
+              : { id: 1 };
         return Promise.resolve(
           new Response(JSON.stringify(body), {
             headers: { 'Content-Type': 'application/json' },

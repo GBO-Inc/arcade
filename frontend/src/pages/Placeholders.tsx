@@ -1,11 +1,3 @@
-export function LeaderboardPage() {
-  return (
-    <div>
-      <h1 className="text-xl font-bold">Leaderboard</h1>
-    </div>
-  );
-}
-
 export function HistoryPage() {
   return (
     <div>

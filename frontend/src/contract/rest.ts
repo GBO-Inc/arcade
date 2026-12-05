@@ -47,3 +47,21 @@ export interface RoomDetail {
   matchId: string | null;
   seats: RoomSeat[];
 }
+
+/** One row of `GET /api/leaderboard`. Rank 1 is the best player. */
+export interface LeaderboardEntry {
+  rank: number;
+  userId: number;
+  displayName: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  gamesPlayed: number;
+}
+
+/** `GET /api/leaderboard?game=&limit=`. `me` is null when the caller has no finished games. */
+export interface LeaderboardResponse {
+  game: GameType;
+  entries: LeaderboardEntry[];
+  me: LeaderboardEntry | null;
+}
