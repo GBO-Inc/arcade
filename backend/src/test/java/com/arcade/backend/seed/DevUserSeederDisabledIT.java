@@ -19,6 +19,7 @@ class DevUserSeederDisabledIT extends AbstractIntegrationTest {
   @Test
   void seederIsAbsentWithoutOptInEvenInTheDevProfile() {
     assertThat(context.getBeansOfType(DevUserSeeder.class)).isEmpty();
+    assertThat(context.getBeansOfType(DevMatchSeeder.class)).isEmpty();
     assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from users where username in ('alice', 'bob')", Integer.class))
