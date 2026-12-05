@@ -107,7 +107,9 @@ If `docker compose up` stops with "required variable ... is missing a value", co
 
 On Windows PowerShell, run `.\scripts\dev-reset.ps1` instead.
 
-To play as both users, log in as `alice` in a normal browser window and as `bob` in a private (incognito) window. Both use the password `arcade-dev-password`. A plain `docker compose up` does not seed users; only the reset script sets `ARCADE_SEED_ENABLED=true`.
+To play as both users, log in as `alice` in a normal browser window and as `bob` in a private (incognito) window. Both use the password `arcade-dev-password`. A plain `docker compose up` does not seed users or matches; only the reset script sets `ARCADE_SEED_ENABLED=true`.
+
+The reset script also seeds four finished tic-tac-toe matches between `alice` and `bob`: Alice wins two, Bob wins one and one is a draw. They are stored with their moves like real matches, so the Leaderboard page shows Alice and Bob right away. Each seeded match has a fixed id and is skipped if it already exists, so running the seed again does not add duplicates.
 
 To play a full tic-tac-toe game through the running stack as both users:
 
