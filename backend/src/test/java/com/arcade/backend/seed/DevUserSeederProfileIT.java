@@ -19,5 +19,6 @@ class DevUserSeederProfileIT extends AbstractIntegrationTest {
   @Test
   void seederIsAbsentOutsideTheDevProfileEvenWhenOptedIn() {
     assertThat(context.getBeansOfType(DevUserSeeder.class)).isEmpty();
+    assertThat(context.getBeansOfType(DevMatchSeeder.class)).isEmpty();
   }
 }

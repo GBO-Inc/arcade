@@ -1,5 +1,6 @@
 package com.arcade.backend.match;
 
+import com.arcade.backend.leaderboard.PlayerStatsRepository;
 import com.arcade.backend.lobby.GameType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,12 +26,20 @@ public class JdbcFinishedMatchStore implements FinishedMatchStore {
 
   private final JdbcClient jdbc;
   private final ObjectMapper objectMapper;
+  private final PlayerStatsRepository playerStats;
 
-  public JdbcFinishedMatchStore(JdbcClient jdbc, ObjectMapper objectMapper) {
+  public JdbcFinishedMatchStore(
+      JdbcClient jdbc, ObjectMapper objectMapper, PlayerStatsRepository playerStats) {
     this.jdbc = jdbc;
     this.objectMapper = objectMapper;
+    this.playerStats = playerStats;
   }
 
+  /**
+   * Saves the match and adds it to the players' totals in one transaction. The match insert comes
+   * first: saving the same match id again fails on the primary key, which rolls everything back, so
+   * a match can never be counted twice.
+   */
   @Override
   @Transactional
   public void save(FinishedMatch match) {
@@ -71,6 +80,7 @@ public class JdbcFinishedMatchStore implements FinishedMatchStore {
           .param("createdAt", toTimestamp(move.createdAt()))
           .update();
     }
+    playerStats.recordMatch(match);
   }
 
   @Override

@@ -60,3 +60,4 @@ Write-Host ''
 Write-Host "Demo accounts (password: $devPassword):"
 Write-Host '  alice  log in in a normal browser window'
 Write-Host '  bob    log in in a private/incognito window'
+Write-Host 'Seeded: 4 finished tic-tac-toe matches between alice and bob (see the Leaderboard).'

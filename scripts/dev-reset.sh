@@ -38,3 +38,4 @@ echo
 echo "Demo accounts (password: ${DEV_PASSWORD}):"
 echo "  alice  log in in a normal browser window"
 echo "  bob    log in in a private/incognito window"
+echo "Seeded: 4 finished tic-tac-toe matches between alice and bob (see the Leaderboard)."

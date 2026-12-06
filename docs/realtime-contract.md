@@ -397,3 +397,31 @@ Used by the match page to load a match before it joins the topic, and to tell "u
 | `401` | Missing or invalid token. |
 | `403` | The authenticated user is not one of the two players. |
 | `404` | No live match with this ID. Finished matches leave memory, so their result is only delivered on the topic. |
+
+---
+
+## 10. REST: Leaderboard
+
+Totals come from the persistent `player_stats` table, which is updated in the same transaction that saves a finished match. The leaderboard never aggregates the `matches` table.
+
+- **Request:** `GET /api/leaderboard?game=TIC_TAC_TOE&limit=20` with `Authorization: Bearer <jwt>`.
+  - `game`: a `GameType`, default `TIC_TAC_TOE`.
+  - `limit`: 1 to 100, default 20.
+- **Response `200`:** `LeaderboardResponse`.
+
+<!-- type: LeaderboardResponse -->
+```json
+{
+  "game": "TIC_TAC_TOE",
+  "entries": [
+    { "rank": 1, "userId": 7, "displayName": "Alice", "wins": 4, "losses": 1, "draws": 2, "gamesPlayed": 7 }
+  ],
+  "me": { "rank": 30, "userId": 8, "displayName": "Bob", "wins": 0, "losses": 3, "draws": 0, "gamesPlayed": 3 }
+}
+```
+
+- Entries are ordered by wins (most first), then losses (fewest first), then display name. `rank` is the position in that order, so every player has a distinct rank.
+- `me` is the caller's own entry, also when the caller is not in `entries`. It is `null` when the caller has no finished games.
+- Players with no finished games are not listed.
+- A win, loss or draw counts once per finished match. Abandoned matches count for nobody, not even in `gamesPlayed`.
+- **Errors** (`ErrorResponse` body): `400` for an unknown `game` or a `limit` outside 1 to 100, `401` for a missing or invalid token.
