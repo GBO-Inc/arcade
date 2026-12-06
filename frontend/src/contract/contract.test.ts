@@ -9,8 +9,10 @@ import type {
   IncomingMessage,
   LeaderboardResponse,
   MatchFinalResult,
+  MatchHistoryPage,
   MatchMoveEvent,
   MatchMoveRequest,
+  MatchRecord,
   MatchStartedEvent,
   MatchStateResponse,
   RoomClosedEvent,
@@ -28,6 +30,17 @@ const isLeaderboardEntry = (v: unknown): boolean =>
   isNumber(v.losses) &&
   isNumber(v.draws) &&
   isNumber(v.gamesPlayed);
+
+const isMatchHistoryItem = (v: unknown): boolean =>
+  isRecord(v) &&
+  isString(v.matchId) &&
+  isString(v.game) &&
+  isString(v.outcome) &&
+  isString(v.result) &&
+  (v.opponentId === null || isNumber(v.opponentId)) &&
+  isNullableString(v.opponentName) &&
+  isString(v.finishedAt) &&
+  isNumber(v.moveCount);
 
 type Validator = (value: unknown) => boolean;
 
@@ -137,6 +150,40 @@ const VALIDATORS: Record<string, Validator> = {
     Array.isArray(v.entries) &&
     v.entries.every(isLeaderboardEntry) &&
     (v.me === null || isLeaderboardEntry(v.me)),
+  MatchHistoryPage: (v): v is MatchHistoryPage =>
+    isRecord(v) &&
+    Array.isArray(v.items) &&
+    v.items.every(isMatchHistoryItem) &&
+    isNumber(v.page) &&
+    isNumber(v.size) &&
+    isNumber(v.totalItems) &&
+    isNumber(v.totalPages),
+  MatchRecord: (v): v is MatchRecord =>
+    isRecord(v) &&
+    isString(v.matchId) &&
+    isString(v.game) &&
+    isString(v.status) &&
+    isString(v.result) &&
+    isNullableString(v.startedAt) &&
+    isString(v.finishedAt) &&
+    Array.isArray(v.players) &&
+    v.players.every(
+      (player) =>
+        isRecord(player) &&
+        isNumber(player.userId) &&
+        isString(player.displayName) &&
+        isNumber(player.seat) &&
+        isString(player.outcome),
+    ) &&
+    Array.isArray(v.moves) &&
+    v.moves.every(
+      (move) =>
+        isRecord(move) &&
+        isNumber(move.number) &&
+        isNumber(move.playerId) &&
+        'move' in move &&
+        isString(move.playedAt),
+    ),
 };
 
 function extractExamples(markdownText: string) {

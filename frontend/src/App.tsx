@@ -4,7 +4,7 @@ import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { UiKitDemo } from './components/ui/UiKitDemo';
 import { AuthProvider } from './hooks/AuthContext';
 import { SocketProvider } from './hooks/SocketContext';
-import { HistoryPage } from './pages/Placeholders';
+import { HistoryPage } from './pages/HistoryPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { MatchPage } from './pages/MatchPage';
 import { LoginPage } from './pages/LoginPage';
