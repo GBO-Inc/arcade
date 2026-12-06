@@ -5,7 +5,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY } from '../api/client';
 import type { GameType, RoomDetail } from '../api/rooms';
@@ -371,7 +377,7 @@ describe('WaitingRoomPage', () => {
     renderRoom();
     await screen.findByRole('group', { name: 'Alice' });
     await connectSocket();
-    expect(calls('/api/rooms/42')).toHaveLength(1);
+    await waitFor(() => expect(calls('/api/rooms/42')).toHaveLength(2));
 
     act(() => FakeStompClient.latest.drop());
     await waitFor(() => expect(FakeStompClient.instances).toHaveLength(2), {
@@ -379,7 +385,65 @@ describe('WaitingRoomPage', () => {
     });
     act(() => FakeStompClient.latest.connect());
 
-    await waitFor(() => expect(calls('/api/rooms/42')).toHaveLength(2));
+    await waitFor(() => expect(calls('/api/rooms/42')).toHaveLength(3));
+  });
+
+  it('shows a player who joined while the socket was still connecting', async () => {
+    let room: RoomDetail = { ...FULL_ROOM, status: 'OPEN', seats: [ALICE] };
+    mockApi({
+      userId: 7,
+      room: FULL_ROOM,
+      respond: (url) =>
+        url.endsWith('/api/rooms/42') ? jsonResponse(room) : undefined,
+    });
+    renderRoom();
+    expect(await screen.findByText('Waiting for a player…')).toBeVisible();
+
+    // Bob joins before the room topic is subscribed, so his ROOM_UPDATED is never delivered.
+    room = FULL_ROOM;
+    await connectSocket();
+
+    expect(await screen.findByRole('group', { name: 'Bob' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeEnabled();
+  });
+
+  it('subscribes to the room before loading it when the socket is already connected', async () => {
+    const subscribedAtLoad: boolean[] = [];
+    mockApi({
+      userId: 7,
+      room: FULL_ROOM,
+      respond: (url) => {
+        if (url.endsWith('/api/rooms/42')) {
+          subscribedAtLoad.push(
+            FakeStompClient.latest.subscriptions.get(TOPIC)?.size === 1,
+          );
+        }
+        return undefined;
+      },
+    });
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'valid-token');
+    render(
+      <MemoryRouter initialEntries={['/start']}>
+        <AuthProvider>
+          <SocketProvider createClient={FakeStompClient.create}>
+            <Routes>
+              <Route
+                path="/start"
+                element={<Link to="/rooms/42">Open room</Link>}
+              />
+              <Route path="/rooms/:id" element={<WaitingRoomPage />} />
+            </Routes>
+          </SocketProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await connectSocket();
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Open room' }));
+
+    await screen.findByRole('group', { name: 'Alice' });
+    expect(subscribedAtLoad).not.toHaveLength(0);
+    expect(subscribedAtLoad.every(Boolean)).toBe(true);
   });
 
   it('sends the player to the lobby when the room no longer exists', async () => {
