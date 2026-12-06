@@ -8,7 +8,7 @@ import {
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY } from '../api/client';
-import type { RoomDetail } from '../api/rooms';
+import type { GameType, RoomDetail } from '../api/rooms';
 import { AuthProvider } from '../hooks/AuthContext';
 import { SocketProvider } from '../hooks/SocketContext';
 import { FakeStompClient } from '../realtime/fakeStompClient';
@@ -152,7 +152,8 @@ describe('WaitingRoomPage', () => {
   it('uses the game ID as a safe label when the game is not registered', async () => {
     mockApi({
       userId: 7,
-      room: { ...FULL_ROOM, gameType: 'UNREGISTERED_GAME' },
+      // Simulates a server that already knows a game this client does not.
+      room: { ...FULL_ROOM, gameType: 'UNREGISTERED_GAME' as GameType },
     });
     renderRoom();
 

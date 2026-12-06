@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY } from '../api/client';
 import type {
+  GameType,
   MatchFinalResult,
   MatchMoveEvent,
   MatchState,
@@ -212,7 +213,11 @@ describe('MatchPage', () => {
     });
 
     it('shows a clear error for a match with an unregistered game ID', async () => {
-      await openMatch({ ...MATCH, gameType: 'UNREGISTERED_GAME' });
+      // Simulates a server that already knows a game this client does not.
+      await openMatch({
+        ...MATCH,
+        gameType: 'UNREGISTERED_GAME' as GameType,
+      });
 
       expect(screen.getByRole('alert')).toHaveTextContent(
         'No board is registered for UNREGISTERED_GAME.',
