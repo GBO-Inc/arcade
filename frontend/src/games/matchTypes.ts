@@ -16,6 +16,7 @@ export interface MatchState {
   gameType: GameType;
   status: MatchStatus;
   players: string[];
+  connectedPlayers?: string[];
   currentTurnPlayerId: string | null;
   /** Game-specific; only the game's own board component reads it. */
   state: unknown;
@@ -62,7 +63,8 @@ export function isMatchState(body: unknown): body is MatchState {
     isObject(body) &&
     typeof body.matchId === 'string' &&
     Array.isArray(body.players) &&
-    typeof body.status === 'string'
+    typeof body.status === 'string' &&
+    (body.connectedPlayers === undefined || Array.isArray(body.connectedPlayers))
   );
 }
 

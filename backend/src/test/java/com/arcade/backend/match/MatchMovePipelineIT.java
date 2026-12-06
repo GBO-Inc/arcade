@@ -237,4 +237,56 @@ class MatchMovePipelineIT extends AbstractIntegrationTest {
     secondSession.disconnect();
     outsiderSession.disconnect();
   }
+
+  @Test
+  void clientDisconnectsOpponentMovesAndReconnectedClientReceivesUpdatedBoard() throws Exception {
+    Match<?, ?> match =
+        matchService.createFromFullRoom(103L, GameType.TIC_TAC_TOE, List.of("u1", "u2"));
+    UUID matchId = match.getId();
+    String playerA = match.getPlayers().get(0);
+    String playerB = match.getPlayers().get(1);
+
+    matchService.connectPlayer(matchId, playerA);
+    matchService.connectPlayer(matchId, playerB);
+
+    StompSession sessionA = connectAs(playerA);
+    StompSession sessionB = connectAs(playerB);
+
+    String topicDest = "/topic/matches/" + matchId;
+    String moveDest = "/app/match/" + matchId + "/move";
+
+    BlockingQueue<JsonNode> topicB = new LinkedBlockingQueue<>();
+    sessionB.subscribe(topicDest, handler(JsonNode.class, topicB));
+
+    Thread.sleep(200);
+    topicB.clear();
+
+    // Client A disconnects
+    sessionA.disconnect();
+    Thread.sleep(200);
+
+    // Client B makes a valid move while A is offline
+    sessionB.send(moveDest, Map.of("row", 0, "col", 0));
+    JsonNode moveMsgB = topicB.poll(5, TimeUnit.SECONDS);
+    assertThat(moveMsgB).isNotNull();
+    assertThat(moveMsgB.get("match").get("moveCount").asInt()).isEqualTo(1);
+    assertThat(moveMsgB.get("match").get("state").get("board").get(0).get(0).asText())
+        .isEqualTo("X");
+
+    // Client A reconnects and subscribes to the match topic
+    StompSession reconnectedSessionA = connectAs(playerA);
+    BlockingQueue<JsonNode> topicA = new LinkedBlockingQueue<>();
+    reconnectedSessionA.subscribe(topicDest, handler(JsonNode.class, topicA));
+
+    JsonNode stateAfterReconnect = topicA.poll(5, TimeUnit.SECONDS);
+    assertThat(stateAfterReconnect).isNotNull();
+    assertThat(stateAfterReconnect.get("moveCount").asInt()).isEqualTo(1);
+    assertThat(stateAfterReconnect.get("state").get("board").get(0).get(0).asText())
+        .isEqualTo("X");
+    assertThat(stateAfterReconnect.get("currentTurnPlayerId").asText()).isEqualTo(playerB);
+    assertThat(topicA.poll(200, TimeUnit.MILLISECONDS)).isNull();
+
+    reconnectedSessionA.disconnect();
+    sessionB.disconnect();
+  }
 }

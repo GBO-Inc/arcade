@@ -50,6 +50,8 @@ function MatchView({
 
   const { match } = load;
   const opponentId = match.players.find((id) => id !== myPlayerId) ?? '';
+  const connectedSet = new Set(match.connectedPlayers ?? match.players);
+
   return (
     <div className="mx-auto max-w-2xl space-y-ui-6">
       <div className="grid grid-cols-2 gap-ui-4">
@@ -60,6 +62,7 @@ function MatchView({
             profile={profiles[playerId]}
             isMe={playerId === myPlayerId}
             isTurn={match.currentTurnPlayerId === playerId}
+            isConnected={connectedSet.has(playerId)}
           />
         ))}
       </div>
@@ -108,4 +111,5 @@ function Board({
       onMove={(move) => send(`/app/match/${match.matchId}/move`, move)}
     />
   );
+  
 }

@@ -54,6 +54,7 @@ export interface MatchStateResponse<TState = unknown> {
   gameType: GameType;
   status: MatchStatus;
   players: string[];
+  connectedPlayers?: string[];
   currentTurnPlayerId: string;
   state: TState;
   moveCount: number;

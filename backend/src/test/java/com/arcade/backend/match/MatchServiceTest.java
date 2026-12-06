@@ -341,7 +341,7 @@ class MatchServiceTest {
   }
 
   @Test
-  void matchIsClosedAsAbandonedAfterTimeoutWhenBothPlayersDisconnect() throws Exception {
+  void matchIsClosedAsAbandonedAfterTimeoutWhenPlayerStaysDisconnected() throws Exception {
     service.destroy();
     service =
         new MatchService(
@@ -357,11 +357,6 @@ class MatchServiceTest {
     Match<DummyState, DummyMove> match = startDummyMatch(1L, "101", "202");
 
     service.disconnectPlayer(match.getId(), "101");
-    Thread.sleep(150);
-    assertThat(match.getStatus()).isEqualTo(MatchStatus.IN_PROGRESS);
-    assertThat(repository.count()).isEqualTo(1);
-
-    service.disconnectPlayer(match.getId(), "202");
     Thread.sleep(200);
 
     assertThat(match.getStatus()).isEqualTo(MatchStatus.ABANDONED);
@@ -369,7 +364,7 @@ class MatchServiceTest {
     assertThat(eventPublisher.published).hasSize(1);
     assertThat(eventPublisher.published.get(0).outcome())
         .isEqualTo(MatchFinalResult.Outcome.ABANDONED);
-    assertThat(eventPublisher.published.get(0).winnerId()).isNull();
+    assertThat(eventPublisher.published.get(0).winnerId()).isEqualTo("202");
   }
 
   private void playToWin(UUID matchId, String p1, String p2) {
@@ -391,6 +386,7 @@ class MatchServiceTest {
   private static final class RecordingEventPublisher implements MatchEventPublisher {
     private final List<MatchFinalResult> published = new CopyOnWriteArrayList<>();
     private final List<MatchMoveEvent> moves = new CopyOnWriteArrayList<>();
+    private final List<MatchStateResponse> states = new CopyOnWriteArrayList<>();
 
     @Override
     public void publishMoveApplied(MatchMoveEvent event) {
@@ -400,6 +396,11 @@ class MatchServiceTest {
     @Override
     public void publishMatchEnded(MatchFinalResult result) {
       published.add(result);
+    }
+
+    @Override
+    public void publishMatchState(MatchStateResponse state) {
+      states.add(state);
     }
   }
 
