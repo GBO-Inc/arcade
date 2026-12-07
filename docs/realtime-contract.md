@@ -519,6 +519,9 @@ requester or opponent for the action they send.
 The requester is identified as the authenticated STOMP principal. Requests expire after
 `arcade.match.rematch-timeout`, defaulting to 30 seconds.
 
+If the opponent sends `request` while the other player's request is still pending, the server
+treats it as `accept`, so two players pressing Rematch at the same time get a rematch, not an error.
+
 <!-- type: RematchRequestedEvent -->
 ```json
 {

@@ -45,7 +45,13 @@ public class RematchService implements DisposableBean {
   }
 
   public synchronized void request(UUID matchId, String requesterId) {
-    if (startedMatches.contains(matchId) || pending.containsKey(matchId)) {
+    PendingRematch existing = pending.get(matchId);
+    if (existing != null && existing.opponentId().equals(requesterId)) {
+      // Both pressed Rematch before seeing the other's request: that is a yes from both.
+      accept(matchId, requesterId);
+      return;
+    }
+    if (startedMatches.contains(matchId) || existing != null) {
       throw MatchException.rematchNotAvailable();
     }
     FinishedMatch finished = matchService.validateRematchMatch(matchId, requesterId);

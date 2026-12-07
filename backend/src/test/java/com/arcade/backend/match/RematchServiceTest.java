@@ -76,6 +76,31 @@ class RematchServiceTest {
   }
 
   @Test
+  void requestsFromBothPlayersStartTheRematch() {
+    UUID matchId = UUID.randomUUID();
+    UUID newMatchId = UUID.randomUUID();
+    FinishedMatch finished = finished(matchId);
+    Match<?, ?> newMatch = mock(Match.class);
+    when(matchService.validateRematchMatch(matchId, "7")).thenReturn(finished);
+    when(matchService.createRematch(matchId, "7")).thenReturn(newMatchId);
+    doReturn(newMatch).when(matchService).getLiveMatchForRematch(newMatchId);
+    when(newMatch.getGameType()).thenReturn(GameType.TIC_TAC_TOE);
+
+    rematchService.request(matchId, "7");
+    rematchService.request(matchId, "8");
+
+    for (String player : List.of("7", "8")) {
+      verify(messagingTemplate)
+          .convertAndSendToUser(
+              eq(player),
+              eq("/queue/rematch"),
+              org.mockito.ArgumentMatchers.argThat(event ->
+                  event instanceof RematchStartedEvent
+                      && ((RematchStartedEvent) event).newMatchId().equals(newMatchId)));
+    }
+  }
+
+  @Test
   void declineClearsPendingAndNotifiesRequester() {
     UUID matchId = UUID.randomUUID();
     when(matchService.validateRematchMatch(matchId, "7")).thenReturn(finished(matchId));
