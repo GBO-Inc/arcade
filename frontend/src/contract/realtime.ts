@@ -97,6 +97,45 @@ export interface RoomListChangedEvent {
   type: 'ROOM_LIST_CHANGED';
 }
 
+export interface RematchRequestedEvent {
+  type: 'REMATCH_REQUESTED';
+  matchId: string;
+  requesterId: string;
+  expiresAt: string;
+}
+
+export interface RematchDeclinedEvent {
+  type: 'REMATCH_DECLINED';
+  matchId: string;
+  reason: 'DECLINED';
+}
+
+export interface RematchCancelledEvent {
+  type: 'REMATCH_CANCELLED';
+  matchId: string;
+  reason: 'CANCELLED' | 'LEFT';
+}
+
+export interface RematchTimedOutEvent {
+  type: 'REMATCH_TIMED_OUT';
+  matchId: string;
+  reason: 'NO_RESPONSE';
+}
+
+export interface RematchStartedEvent {
+  type: 'REMATCH_STARTED';
+  oldMatchId: string;
+  newMatchId: string;
+  game: GameType;
+}
+
+export type RematchEvent =
+  | RematchRequestedEvent
+  | RematchDeclinedEvent
+  | RematchCancelledEvent
+  | RematchTimedOutEvent
+  | RematchStartedEvent;
+
 /** Discriminated union of all server-to-client WebSocket messages. */
 export type IncomingMessage =
   | { kind: 'echo'; payload: EchoResponse }
@@ -107,4 +146,5 @@ export type IncomingMessage =
   | { kind: 'error'; payload: ErrorMessage }
   | { kind: 'chat'; payload: ChatMessage }
   | { kind: 'clock'; payload: ClockUpdate }
-  | { kind: 'room_list_changed'; payload: RoomListChangedEvent };
+  | { kind: 'room_list_changed'; payload: RoomListChangedEvent }
+  | { kind: 'rematch'; payload: RematchEvent };

@@ -15,6 +15,11 @@ import type {
   MatchRecord,
   MatchStartedEvent,
   MatchStateResponse,
+  RematchCancelledEvent,
+  RematchDeclinedEvent,
+  RematchRequestedEvent,
+  RematchStartedEvent,
+  RematchTimedOutEvent,
   RoomClosedEvent,
   RoomDetail,
   RoomListChangedEvent,
@@ -158,6 +163,33 @@ const VALIDATORS: Record<string, Validator> = {
     isString(v.serverTime),
   RoomListChangedEvent: (v): v is RoomListChangedEvent =>
     isRecord(v) && v.type === 'ROOM_LIST_CHANGED',
+  RematchRequestedEvent: (v): v is RematchRequestedEvent =>
+    isRecord(v) &&
+    v.type === 'REMATCH_REQUESTED' &&
+    isString(v.matchId) &&
+    isString(v.requesterId) &&
+    isString(v.expiresAt),
+  RematchDeclinedEvent: (v): v is RematchDeclinedEvent =>
+    isRecord(v) &&
+    v.type === 'REMATCH_DECLINED' &&
+    isString(v.matchId) &&
+    v.reason === 'DECLINED',
+  RematchCancelledEvent: (v): v is RematchCancelledEvent =>
+    isRecord(v) &&
+    v.type === 'REMATCH_CANCELLED' &&
+    isString(v.matchId) &&
+    (v.reason === 'CANCELLED' || v.reason === 'LEFT'),
+  RematchTimedOutEvent: (v): v is RematchTimedOutEvent =>
+    isRecord(v) &&
+    v.type === 'REMATCH_TIMED_OUT' &&
+    isString(v.matchId) &&
+    v.reason === 'NO_RESPONSE',
+  RematchStartedEvent: (v): v is RematchStartedEvent =>
+    isRecord(v) &&
+    v.type === 'REMATCH_STARTED' &&
+    isString(v.oldMatchId) &&
+    isString(v.newMatchId) &&
+    isString(v.game),
   LeaderboardResponse: (v): v is LeaderboardResponse =>
     isRecord(v) &&
     isString(v.game) &&
