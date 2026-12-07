@@ -237,4 +237,68 @@ class MatchMovePipelineIT extends AbstractIntegrationTest {
     secondSession.disconnect();
     outsiderSession.disconnect();
   }
+
+  @Test
+  void clientDisconnectsOpponentMovesAndReconnectedClientReceivesUpdatedBoard() throws Exception {
+    Match<?, ?> match =
+        matchService.createFromFullRoom(103L, GameType.TIC_TAC_TOE, List.of("u1", "u2"));
+    UUID matchId = match.getId();
+    String playerB = match.getPlayers().get(0);
+    String playerA = match.getPlayers().get(1);
+
+    matchService.connectPlayer(matchId, playerA);
+    matchService.connectPlayer(matchId, playerB);
+
+    StompSession sessionA = connectAs(playerA);
+    StompSession sessionB = connectAs(playerB);
+
+    String topicDest = "/topic/matches/" + matchId;
+    String moveDest = "/app/match/" + matchId + "/move";
+
+    BlockingQueue<JsonNode> topicB = new LinkedBlockingQueue<>();
+    sessionB.subscribe(topicDest, handler(JsonNode.class, topicB));
+
+    Thread.sleep(200);
+    topicB.clear();
+
+    // Client A disconnects -> topicB receives disconnect state update
+    sessionA.disconnect();
+    JsonNode disconnectStateB = topicB.poll(5, TimeUnit.SECONDS);
+    assertThat(disconnectStateB).isNotNull();
+    assertThat(disconnectStateB.get("moveCount").asInt()).isEqualTo(0);
+    assertThat(disconnectStateB.get("connectedPlayers"))
+        .extracting(JsonNode::asText)
+        .containsExactly(playerB);
+
+    // Client B (first player, X) makes a valid move while A is offline
+    sessionB.send(moveDest, Map.of("row", 0, "col", 0));
+    JsonNode moveMsgB = topicB.poll(5, TimeUnit.SECONDS);
+    assertThat(moveMsgB).isNotNull();
+    assertThat(moveMsgB.get("match").get("moveCount").asInt()).isEqualTo(1);
+    assertThat(moveMsgB.get("match").get("state").get("board").get(0).get(0).asText())
+        .isEqualTo("X");
+
+    // Client A reconnects and subscribes to the match topic. B, subscribed all along, is told.
+    // A's own copy of that snapshot can race its SUBSCRIBE in the broker, which is why the page
+    // also loads the match over REST; that load is checked through getState.
+    StompSession reconnectedSessionA = connectAs(playerA);
+    reconnectedSessionA.subscribe(topicDest, handler(JsonNode.class, new LinkedBlockingQueue<>()));
+
+    JsonNode reconnectStateB = topicB.poll(5, TimeUnit.SECONDS);
+    assertThat(reconnectStateB).isNotNull();
+    assertThat(reconnectStateB.get("moveCount").asInt()).isEqualTo(1);
+    assertThat(reconnectStateB.get("connectedPlayers"))
+        .extracting(JsonNode::asText)
+        .containsExactlyInAnyOrder(playerA, playerB);
+    assertThat(reconnectStateB.get("state").get("board").get(0).get(0).asText()).isEqualTo("X");
+
+    MatchStateResponse stateAfterReconnect = matchService.getState(matchId, playerA);
+    assertThat(stateAfterReconnect.moveCount()).isEqualTo(1);
+    assertThat(stateAfterReconnect.currentTurnPlayerId()).isEqualTo(playerA);
+    assertThat(stateAfterReconnect.status()).isEqualTo(MatchStatus.IN_PROGRESS);
+    assertThat(topicB.poll(300, TimeUnit.MILLISECONDS)).isNull();
+
+    reconnectedSessionA.disconnect();
+    sessionB.disconnect();
+  }
 }

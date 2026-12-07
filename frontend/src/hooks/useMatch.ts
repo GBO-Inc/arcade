@@ -36,9 +36,21 @@ function describeFailure(error: unknown): MatchLoad {
   };
 }
 
-/** Never goes back to an older state, e.g. the snapshot sent on subscribing after a move event. */
-function newest(current: MatchState, incoming: MatchState) {
-  return incoming.moveCount >= current.moveCount ? incoming : current;
+/**
+ * Never goes back to an older state, e.g. the snapshot sent on subscribing after a move event.
+ * Only who is connected is taken from an older snapshot, because that can change without a move.
+ */
+function mergeMatchState(
+  current: MatchState,
+  incoming: MatchState,
+): MatchState {
+  if (incoming.moveCount >= current.moveCount) {
+    return incoming;
+  }
+  return {
+    ...current,
+    connectedPlayers: incoming.connectedPlayers ?? current.connectedPlayers,
+  };
 }
 
 /**
@@ -82,7 +94,7 @@ export function useMatch(matchId: string) {
     const applyState = (incoming: MatchState) =>
       setLoad((current) =>
         current.phase === 'ready'
-          ? { phase: 'ready', match: newest(current.match, incoming) }
+          ? { phase: 'ready', match: mergeMatchState(current.match, incoming) }
           : current,
       );
     const stopTopic = subscribe(`/topic/matches/${matchId}`, (body) => {

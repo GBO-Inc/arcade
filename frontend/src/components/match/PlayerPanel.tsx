@@ -9,13 +9,17 @@ export function PlayerPanel({
   profile,
   isMe,
   isTurn,
+  isConnected = true,
 }: {
   playerId: string;
   profile?: Profile;
   isMe: boolean;
   isTurn: boolean;
+  isConnected?: boolean;
 }) {
   const name = playerName(playerId, profile);
+  const showDisconnected = !isMe && !isConnected;
+
   return (
     <Card
       role="group"
@@ -37,6 +41,9 @@ export function PlayerPanel({
         <p className="text-ui-sm text-ui-muted">
           {colourName(profile?.avatarColour)}
         </p>
+        {showDisconnected && (
+          <p className="text-ui-sm font-medium text-ui-danger">disconnected</p>
+        )}
       </div>
     </Card>
   );

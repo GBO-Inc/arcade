@@ -40,7 +40,7 @@ public class MatchService implements DisposableBean {
       MatchEventPublisher eventPublisher,
       MatchRecorder recorder,
       Clock clock,
-      @Value("${arcade.match.disconnect-timeout:30s}") Duration disconnectTimeout) {
+      @Value("${arcade.match.disconnect-timeout:60s}") Duration disconnectTimeout) {
     this(
         matches,
         engineRegistry,
@@ -119,6 +119,7 @@ public class MatchService implements DisposableBean {
   public MatchStateResponse connectPlayer(UUID matchId, String playerId) {
     Match<?, ?> match = getMatchOrThrow(matchId);
     match.getLock().lock();
+    MatchStateResponse snapshot;
     try {
       if (!match.getPlayers().contains(playerId)) {
         throw MatchException.notParticipant();
@@ -128,10 +129,12 @@ public class MatchService implements DisposableBean {
       }
       match.markPlayerConnected(playerId, clock.instant());
       matches.save(match);
-      return MatchStateResponse.from(match);
+      snapshot = MatchStateResponse.from(match);
     } finally {
       match.getLock().unlock();
     }
+    eventPublisher.publishMatchState(snapshot);
+    return snapshot;
   }
 
   public void disconnectPlayer(UUID matchId, String playerId) {
@@ -139,13 +142,19 @@ public class MatchService implements DisposableBean {
         .findById(matchId)
         .ifPresent(match -> {
           match.getLock().lock();
+          MatchStateResponse snapshot = null;
           try {
-            boolean allDisconnected = match.markPlayerDisconnected(playerId);
-            if (allDisconnected) {
-              scheduleAbandonOnTimeout(match);
+            boolean disconnected = match.markPlayerDisconnected(playerId);
+            if (disconnected) {
+              scheduleAbandonOnTimeout(match, playerId);
+              matches.save(match);
+              snapshot = MatchStateResponse.from(match);
             }
           } finally {
             match.getLock().unlock();
+          }
+          if (snapshot != null) {
+            eventPublisher.publishMatchState(snapshot);
           }
         });
   }
@@ -216,33 +225,51 @@ public class MatchService implements DisposableBean {
     }
   }
 
-  private void scheduleAbandonOnTimeout(Match<?, ?> match) {
+  private void scheduleAbandonOnTimeout(Match<?, ?> match, String playerId) {
     long delayMs = Math.max(0L, disconnectTimeout.toMillis());
     ScheduledFuture<?> task =
         scheduler.schedule(
-            () -> abandonIfStillDisconnected(match.getId()), delayMs, TimeUnit.MILLISECONDS);
-    match.setDisconnectTimeoutTask(task);
+            () -> abandonIfStillDisconnected(match.getId(), playerId),
+            delayMs,
+            TimeUnit.MILLISECONDS);
+    match.setDisconnectTimeoutTask(playerId, task);
   }
 
-  private void abandonIfStillDisconnected(UUID matchId) {
+  private void abandonIfStillDisconnected(UUID matchId, String disconnectedPlayerId) {
     matches
         .findById(matchId)
         .ifPresent(match -> {
           match.getLock().lock();
           try {
-            if (match.isTerminal() || !match.areAllPlayersDisconnected()) {
+            if (match.isTerminal() || match.isPlayerConnected(disconnectedPlayerId)) {
               return;
             }
             match.abandon(clock.instant());
+            String winnerId =
+                match.getPlayers().stream()
+                    .filter(p -> !p.equals(disconnectedPlayerId) && match.isPlayerConnected(p))
+                    .findFirst()
+                    .orElse(null);
+            // The contract only carries a winner on WIN, so a player who stayed connected wins
+            // the match outright; the match itself still ends as ABANDONED.
             MatchFinalResult abandonedResult =
-                new MatchFinalResult(
-                    match.getId(),
-                    match.getRoomId(),
-                    match.getGameType(),
-                    match.getPlayers(),
-                    MatchFinalResult.Outcome.ABANDONED,
-                    null,
-                    "All players disconnected");
+                winnerId != null
+                    ? new MatchFinalResult(
+                        match.getId(),
+                        match.getRoomId(),
+                        match.getGameType(),
+                        match.getPlayers(),
+                        MatchFinalResult.Outcome.WIN,
+                        winnerId,
+                        "Opponent disconnected")
+                    : new MatchFinalResult(
+                        match.getId(),
+                        match.getRoomId(),
+                        match.getGameType(),
+                        match.getPlayers(),
+                        MatchFinalResult.Outcome.ABANDONED,
+                        null,
+                        "All players disconnected");
             finalizeMatch(match, abandonedResult);
           } finally {
             match.getLock().unlock();
