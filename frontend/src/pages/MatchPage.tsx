@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PlayerPanel } from '../components/match/PlayerPanel';
 import { playerName } from '../components/match/playerName';
@@ -28,9 +29,24 @@ function MatchView({
   matchId: string;
   myPlayerId: string;
 }) {
-  const { load, result, lastMove, serverError, clearServerError } =
-    useMatch(matchId);
+  const {
+    load,
+    result,
+    lastMove,
+    serverError,
+    clearServerError,
+    rematch,
+    requestRematch,
+    acceptRematch,
+    declineRematch,
+    cancelRematch,
+  } = useMatch(matchId);
   const navigate = useNavigate();
+  useEffect(() => {
+    if (rematch.newMatchId) {
+      navigate(`/match/${rematch.newMatchId}`);
+    }
+  }, [navigate, rematch.newMatchId]);
   const players = load.phase === 'ready' ? load.match.players : [];
   const profiles = usePlayerProfiles(players);
 
@@ -83,7 +99,14 @@ function MatchView({
         <ResultDialog
           result={result}
           myPlayerId={myPlayerId}
-          onBackToLobby={() => navigate('/lobby')}
+          rematch={rematch}
+          onRematch={requestRematch}
+          onAcceptRematch={acceptRematch}
+          onDeclineRematch={declineRematch}
+          onBackToLobby={() => {
+            cancelRematch();
+            navigate('/lobby');
+          }}
         />
       )}
     </div>

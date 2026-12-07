@@ -350,6 +350,104 @@ describe('MatchPage', () => {
         await screen.findByRole('heading', { name: 'Lobby page' }),
       ).toBeVisible();
     });
+
+    it('offers rematch and sends a request', async () => {
+      await openMatch();
+      deliver(TOPIC, finalResult({ winnerId: '7' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+
+      expect(
+        screen.getByText(/waiting for your opponent to answer/i),
+      ).toBeVisible();
+      expect(FakeStompClient.latest.published).toContainEqual({
+        destination: '/app/match/m1/rematch/request',
+        body: '{}',
+      });
+    });
+
+    it('shows an incoming request with accept and decline actions', async () => {
+      await openMatch();
+      deliver(TOPIC, finalResult({ winnerId: '7' }));
+      deliver('/user/queue/rematch', {
+        type: 'REMATCH_REQUESTED',
+        matchId: 'm1',
+        requesterId: '8',
+        expiresAt: '2026-12-01T12:00:30Z',
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(FakeStompClient.latest.published).toContainEqual({
+        destination: '/app/match/m1/rematch/accept',
+        body: '{}',
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+      expect(FakeStompClient.latest.published).toContainEqual({
+        destination: '/app/match/m1/rematch/decline',
+        body: '{}',
+      });
+    });
+
+    it.each([
+      [
+        {
+          type: 'REMATCH_DECLINED',
+          matchId: 'm1',
+          reason: 'DECLINED',
+        },
+        /opponent declined the rematch/i,
+      ],
+      [
+        {
+          type: 'REMATCH_CANCELLED',
+          matchId: 'm1',
+          reason: 'LEFT',
+        },
+        /opponent left the match/i,
+      ],
+      [
+        {
+          type: 'REMATCH_TIMED_OUT',
+          matchId: 'm1',
+          reason: 'NO_RESPONSE',
+        },
+        /did not answer within 30 seconds/i,
+      ],
+    ])('shows rematch status for %o', async (event, message) => {
+      await openMatch();
+      deliver(TOPIC, finalResult({ winnerId: '7' }));
+      deliver('/user/queue/rematch', event);
+
+      expect(screen.getByRole('status')).toHaveTextContent(message);
+    });
+
+    it('redirects on REMATCH_STARTED', async () => {
+      await openMatch();
+      deliver(TOPIC, finalResult({ winnerId: '7' }));
+      deliver('/user/queue/rematch', {
+        type: 'REMATCH_STARTED',
+        oldMatchId: 'm1',
+        newMatchId: 'm2',
+        game: 'TIC_TAC_TOE',
+      });
+
+      expect(
+        await screen.findByRole('heading', { name: 'Match not found' }),
+      ).toBeVisible();
+    });
+
+    it('cancels an active rematch when leaving for the lobby', async () => {
+      await openMatch();
+      deliver(TOPIC, finalResult({ winnerId: '7' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to lobby' }));
+
+      expect(FakeStompClient.latest.published).toContainEqual({
+        destination: '/app/match/m1/rematch/cancel',
+        body: '{}',
+      });
+    });
   });
 
   describe('server errors', () => {

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { getMatch } from '../api/matches';
+import type { RematchEvent } from '../contract';
 import {
   isErrorMessage,
   isFinalResult,
@@ -19,6 +20,36 @@ export type MatchLoad =
 export interface ServerError {
   id: number;
   message: string;
+}
+
+export type RematchStatus =
+  | 'idle'
+  | 'requested_by_me'
+  | 'incoming_request'
+  | 'declined'
+  | 'cancelled'
+  | 'timed_out'
+  | 'error';
+
+export interface RematchState {
+  status: RematchStatus;
+  requesterId: string | null;
+  newMatchId: string | null;
+  message: string | null;
+}
+
+function isRematchEvent(body: unknown): body is RematchEvent {
+  if (typeof body !== 'object' || body === null || !('type' in body)) {
+    return false;
+  }
+  const type = body.type;
+  return (
+    type === 'REMATCH_REQUESTED' ||
+    type === 'REMATCH_DECLINED' ||
+    type === 'REMATCH_CANCELLED' ||
+    type === 'REMATCH_TIMED_OUT' ||
+    type === 'REMATCH_STARTED'
+  );
 }
 
 function describeFailure(error: unknown): MatchLoad {
@@ -47,11 +78,18 @@ function newest(current: MatchState, incoming: MatchState) {
  * the match never subscribes to it.
  */
 export function useMatch(matchId: string) {
-  const { subscribe } = useSocket();
+  const { subscribe, send } = useSocket();
   const [load, setLoad] = useState<MatchLoad>({ phase: 'loading' });
   const [result, setResult] = useState<MatchFinalResult | null>(null);
   const [lastMove, setLastMove] = useState<unknown>(null);
   const [serverError, setServerError] = useState<ServerError | null>(null);
+  const [rematch, setRematch] = useState<RematchState>({
+    status: 'idle',
+    requesterId: null,
+    newMatchId: null,
+    message: null,
+  });
+  const rematchActive = useRef(false);
   const isReady = load.phase === 'ready';
 
   useEffect(() => {
@@ -109,11 +147,115 @@ export function useMatch(matchId: string) {
     };
   }, [isReady, matchId, subscribe]);
 
+  useEffect(() => {
+    const stopRematch = subscribe('/user/queue/rematch', (body) => {
+      if (!isRematchEvent(body)) {
+        return;
+      }
+      if (
+        body.type === 'REMATCH_REQUESTED' ||
+        body.type === 'REMATCH_DECLINED' ||
+        body.type === 'REMATCH_CANCELLED' ||
+        body.type === 'REMATCH_TIMED_OUT'
+      ) {
+        if (body.matchId !== matchId) {
+          return;
+        }
+      } else if (body.oldMatchId !== matchId) {
+        return;
+      }
+
+      switch (body.type) {
+        case 'REMATCH_REQUESTED':
+          rematchActive.current = true;
+          setRematch({
+            status: 'incoming_request',
+            requesterId: body.requesterId,
+            newMatchId: null,
+            message: null,
+          });
+          break;
+        case 'REMATCH_DECLINED':
+          rematchActive.current = false;
+          setRematch({
+            status: 'declined',
+            requesterId: null,
+            newMatchId: null,
+            message: 'Your opponent declined the rematch.',
+          });
+          break;
+        case 'REMATCH_CANCELLED':
+          rematchActive.current = false;
+          setRematch({
+            status: 'cancelled',
+            requesterId: null,
+            newMatchId: null,
+            message:
+              body.reason === 'LEFT'
+                ? 'Your opponent left the match.'
+                : 'The rematch request was cancelled.',
+          });
+          break;
+        case 'REMATCH_TIMED_OUT':
+          rematchActive.current = false;
+          setRematch({
+            status: 'timed_out',
+            requesterId: null,
+            newMatchId: null,
+            message: 'Your opponent did not answer within 30 seconds.',
+          });
+          break;
+        case 'REMATCH_STARTED':
+          rematchActive.current = false;
+          setRematch({
+            status: 'idle',
+            requesterId: null,
+            newMatchId: body.newMatchId,
+            message: null,
+          });
+          break;
+      }
+    });
+    return () => {
+      if (rematchActive.current) {
+        send(`/app/match/${matchId}/rematch/cancel`, {});
+      }
+      rematchActive.current = false;
+      stopRematch();
+    };
+  }, [matchId, subscribe, send]);
+
+  const action = (destination: string, nextStatus: RematchStatus) => {
+    if (!send(destination, {})) {
+      rematchActive.current = false;
+      setRematch({
+        status: 'error',
+        requesterId: null,
+        newMatchId: null,
+        message: 'Rematch action could not be sent.',
+      });
+      return;
+    }
+    rematchActive.current =
+      nextStatus === 'requested_by_me' || nextStatus === 'incoming_request';
+    setRematch((previous) => ({ ...previous, status: nextStatus }));
+  };
+
   return {
     load,
     result,
     lastMove,
     serverError,
     clearServerError: () => setServerError(null),
+    rematch,
+    requestRematch: () =>
+      action(`/app/match/${matchId}/rematch/request`, 'requested_by_me'),
+    acceptRematch: () =>
+      action(`/app/match/${matchId}/rematch/accept`, 'incoming_request'),
+    declineRematch: () =>
+      action(`/app/match/${matchId}/rematch/decline`, 'idle'),
+    cancelRematch: () => {
+      action(`/app/match/${matchId}/rematch/cancel`, 'idle');
+    },
   };
 }
