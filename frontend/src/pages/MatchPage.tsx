@@ -111,5 +111,4 @@ function Board({
       onMove={(move) => send(`/app/match/${match.matchId}/move`, move)}
     />
   );
-  
 }

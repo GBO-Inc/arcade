@@ -14,23 +14,19 @@ public class StompMatchEventPublisher implements MatchEventPublisher {
 
   @Override
   public void publishMoveApplied(MatchMoveEvent event) {
-    messagingTemplate.convertAndSend(
-        "/topic/matches/" + event.match().matchId(), event);
+    messagingTemplate.convertAndSend("/topic/matches/" + event.match().matchId(), event);
   }
 
   @Override
   public void publishMatchEnded(MatchFinalResult result) {
-    messagingTemplate.convertAndSend(
-        "/topic/matches/" + result.matchId(), result);
+    messagingTemplate.convertAndSend("/topic/matches/" + result.matchId(), result);
     for (String player : result.players()) {
-      messagingTemplate.convertAndSendToUser(
-          player, "/queue/match-result", result);
+      messagingTemplate.convertAndSendToUser(player, "/queue/match-result", result);
     }
   }
 
   @Override
   public void publishMatchState(MatchStateResponse state) {
-    messagingTemplate.convertAndSend(
-        "/topic/matches/" + state.matchId(), state);
+    messagingTemplate.convertAndSend("/topic/matches/" + state.matchId(), state);
   }
 }

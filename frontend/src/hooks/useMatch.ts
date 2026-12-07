@@ -37,7 +37,10 @@ function describeFailure(error: unknown): MatchLoad {
 }
 
 /** Never goes back to an older game move state, while keeping latest connection info. */
-function mergeMatchState(current: MatchState, incoming: MatchState): MatchState {
+function mergeMatchState(
+  current: MatchState,
+  incoming: MatchState,
+): MatchState {
   if (incoming.moveCount >= current.moveCount) {
     return incoming;
   }

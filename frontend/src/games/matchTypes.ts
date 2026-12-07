@@ -64,7 +64,8 @@ export function isMatchState(body: unknown): body is MatchState {
     typeof body.matchId === 'string' &&
     Array.isArray(body.players) &&
     typeof body.status === 'string' &&
-    (body.connectedPlayers === undefined || Array.isArray(body.connectedPlayers))
+    (body.connectedPlayers === undefined ||
+      Array.isArray(body.connectedPlayers))
   );
 }
 

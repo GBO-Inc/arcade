@@ -42,9 +42,7 @@ export function PlayerPanel({
           {colourName(profile?.avatarColour)}
         </p>
         {showDisconnected && (
-          <p className="text-ui-sm font-medium text-ui-danger">
-            disconnected
-          </p>
+          <p className="text-ui-sm font-medium text-ui-danger">disconnected</p>
         )}
       </div>
     </Card>

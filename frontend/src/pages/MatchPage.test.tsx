@@ -164,7 +164,6 @@ describe('MatchPage', () => {
         'Could not load the match: Unexpected error',
       );
     });
-    
   });
 
   describe('player panels', () => {
