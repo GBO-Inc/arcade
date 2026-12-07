@@ -31,12 +31,26 @@ const isLeaderboardEntry = (v: unknown): boolean =>
   isNumber(v.draws) &&
   isNumber(v.gamesPlayed);
 
+const isPlayerOutcome = (
+  v: unknown,
+): v is 'WIN' | 'LOSS' | 'DRAW' | 'ABANDONED' =>
+  v === 'WIN' || v === 'LOSS' || v === 'DRAW' || v === 'ABANDONED';
+
+const isMatchEndReason = (
+  v: unknown,
+): v is 'WIN' | 'DRAW' | 'RESIGNED' | 'TIMEOUT' | 'ABANDONED' =>
+  v === 'WIN' ||
+  v === 'DRAW' ||
+  v === 'RESIGNED' ||
+  v === 'TIMEOUT' ||
+  v === 'ABANDONED';
+
 const isMatchHistoryItem = (v: unknown): boolean =>
   isRecord(v) &&
   isString(v.matchId) &&
   isString(v.game) &&
-  isString(v.outcome) &&
-  isString(v.result) &&
+  isPlayerOutcome(v.outcome) &&
+  isMatchEndReason(v.result) &&
   (v.opponentId === null || isNumber(v.opponentId)) &&
   isNullableString(v.opponentName) &&
   isString(v.finishedAt) &&
@@ -162,8 +176,8 @@ const VALIDATORS: Record<string, Validator> = {
     isRecord(v) &&
     isString(v.matchId) &&
     isString(v.game) &&
-    isString(v.status) &&
-    isString(v.result) &&
+    (v.status === 'FINISHED' || v.status === 'ABANDONED') &&
+    isMatchEndReason(v.result) &&
     isNullableString(v.startedAt) &&
     isString(v.finishedAt) &&
     Array.isArray(v.players) &&
@@ -173,7 +187,7 @@ const VALIDATORS: Record<string, Validator> = {
         isNumber(player.userId) &&
         isString(player.displayName) &&
         isNumber(player.seat) &&
-        isString(player.outcome),
+        isPlayerOutcome(player.outcome),
     ) &&
     Array.isArray(v.moves) &&
     v.moves.every(
@@ -244,5 +258,28 @@ describe('docs/realtime-contract.md examples', () => {
     };
     expect(sample.kind).toBe('error');
     expect(sample.payload.code).toBe('INVALID_MOVE');
+  });
+
+  it('accepts a null startedAt for an abandoned match record', () => {
+    const validate = VALIDATORS.MatchRecord;
+    expect(
+      validate({
+        matchId: '8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f',
+        game: 'TIC_TAC_TOE',
+        status: 'ABANDONED',
+        result: 'ABANDONED',
+        startedAt: null,
+        finishedAt: '2026-12-01T12:00:00Z',
+        players: [
+          {
+            userId: 7,
+            displayName: 'Alice',
+            seat: 0,
+            outcome: 'ABANDONED',
+          },
+        ],
+        moves: [],
+      }),
+    ).toBe(true);
   });
 });

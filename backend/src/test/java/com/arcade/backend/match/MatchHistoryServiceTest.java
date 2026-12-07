@@ -50,6 +50,15 @@ class MatchHistoryServiceTest {
   }
 
   @Test
+  void hugePageUsesAValidLongOffset() {
+    when(history.count(7L, null)).thenReturn(0L);
+
+    service.mine(7L, null, 107_374_183, 20);
+
+    verify(history).find(7L, null, 20, 2_147_483_660L);
+  }
+
+  @Test
   void negativePageAndNonPositiveSizeAreBadRequests() {
     assertThatThrownBy(() -> service.mine(7L, null, -1, 20))
         .isInstanceOfSatisfying(
@@ -59,7 +68,7 @@ class MatchHistoryServiceTest {
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
-    verify(history, never()).find(anyLong(), any(), anyInt(), anyInt());
+    verify(history, never()).find(anyLong(), any(), anyInt(), anyLong());
   }
 
   @Test

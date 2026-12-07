@@ -40,7 +40,7 @@ public class MatchHistoryRepository {
 
   /** Newest first; the match id breaks ties so paging is stable. */
   @Transactional(readOnly = true)
-  public List<MatchHistoryItem> find(long userId, GameType game, int limit, int offset) {
+  public List<MatchHistoryItem> find(long userId, GameType game, int limit, long offset) {
     String sql =
         """
         SELECT m.id, m.game, m.result, m.finished_at, me.outcome,

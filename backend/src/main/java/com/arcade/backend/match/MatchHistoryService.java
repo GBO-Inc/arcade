@@ -31,8 +31,9 @@ public class MatchHistoryService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "size must be 1 or more");
     }
     int cappedSize = Math.min(size, MAX_SIZE);
+    long offset = (long) page * cappedSize;
     long total = history.count(callerId, game);
-    List<MatchHistoryItem> items = history.find(callerId, game, cappedSize, page * cappedSize);
+    List<MatchHistoryItem> items = history.find(callerId, game, cappedSize, offset);
     int totalPages = (int) ((total + cappedSize - 1) / cappedSize);
     return new MatchHistoryPage(items, page, cappedSize, total, totalPages);
   }

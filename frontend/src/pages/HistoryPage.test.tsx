@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY } from '../api/client';
@@ -83,6 +83,7 @@ describe('HistoryPage', () => {
           item('m1', 'Alice', 'WIN'),
           item('m2', 'Bob', 'LOSS'),
           item('m3', 'Carol', 'DRAW'),
+          item('m4', 'Dave', 'ABANDONED'),
         ]),
       ),
     );
@@ -91,9 +92,62 @@ describe('HistoryPage', () => {
     const win = await screen.findByText('Win');
     const loss = screen.getByText('Loss');
     const draw = screen.getByText('Draw');
+    const abandoned = screen.getByText('Abandoned');
     expect(win.className).toMatch(/success/);
     expect(loss.className).toMatch(/error/);
     expect(draw.className).toMatch(/info/);
+    expect(abandoned.className).toMatch(/muted/);
+  });
+
+  it('ignores an older filter or page response after a newer request resolves', async () => {
+    let resolveAll!: (response: Response) => void;
+    let resolveTic!: (response: Response) => void;
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      return new Promise<Response>((resolve) => {
+        if (url.includes('game=TIC_TAC_TOE')) {
+          resolveTic = resolve;
+        } else {
+          resolveAll = resolve;
+        }
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText('Game'), {
+      target: { value: 'TIC_TAC_TOE' },
+    });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      resolveTic(jsonResponse(historyPage([item('m2', 'Bob')])));
+    });
+    expect(await screen.findByText('Bob')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveAll(jsonResponse(historyPage([item('m1', 'Alice')])));
+    });
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+  });
+
+  it('falls back for unknown games and missing opponent names', async () => {
+    mockHistory(
+      jsonResponse(
+        historyPage([
+          {
+            ...item('m1', ''),
+            game: 'NEW_GAME',
+            opponentName: null,
+          },
+        ]),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText('NEW_GAME')).toBeInTheDocument();
+    expect(screen.getByText('Unknown player')).toBeInTheDocument();
   });
 
   it('filters by game', async () => {
