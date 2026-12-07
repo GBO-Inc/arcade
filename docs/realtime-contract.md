@@ -516,3 +516,82 @@ Read from the stored `matches`, `match_players` and `match_moves` tables. Only f
 | `401` | Missing or invalid token. |
 | `403` | The authenticated user is not one of the players. |
 | `404` | No stored match with this ID. A match still in progress is not stored yet. |
+
+---
+
+## 12. Rematch
+
+A rematch belongs to one finished match. Both players must participate; the caller must be the
+requester or opponent for the action they send.
+
+| Direction | Destination | Payload |
+| --- | --- | --- |
+| Client -> Server | `/app/match/{matchId}/rematch/request` | No body |
+| Client -> Server | `/app/match/{matchId}/rematch/accept` | No body |
+| Client -> Server | `/app/match/{matchId}/rematch/decline` | No body |
+| Client -> Server | `/app/match/{matchId}/rematch/cancel` | No body |
+| Server -> Client | `/user/queue/rematch` | `RematchEvent` |
+
+The requester is identified as the authenticated STOMP principal. Requests expire after
+`arcade.match.rematch-timeout`, defaulting to 30 seconds.
+
+If the opponent sends `request` while the other player's request is still pending, the server
+treats it as `accept`, so two players pressing Rematch at the same time get a rematch, not an error.
+
+<!-- type: RematchRequestedEvent -->
+```json
+{
+  "type": "REMATCH_REQUESTED",
+  "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "requesterId": "7",
+  "expiresAt": "2026-12-01T12:00:30Z"
+}
+```
+
+<!-- type: RematchDeclinedEvent -->
+```json
+{
+  "type": "REMATCH_DECLINED",
+  "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "reason": "DECLINED"
+}
+```
+
+<!-- type: RematchCancelledEvent -->
+```json
+{
+  "type": "REMATCH_CANCELLED",
+  "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "reason": "LEFT"
+}
+```
+
+<!-- type: RematchTimedOutEvent -->
+```json
+{
+  "type": "REMATCH_TIMED_OUT",
+  "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "reason": "NO_RESPONSE"
+}
+```
+
+<!-- type: RematchStartedEvent -->
+```json
+{
+  "type": "REMATCH_STARTED",
+  "oldMatchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "newMatchId": "2f1f6c4e-2e52-46a3-b3ab-0b1266f5e111",
+  "game": "TIC_TAC_TOE"
+}
+```
+
+Acceptance reverses the stored seat order before starting the new match. This swaps the first
+player and, for Tic-Tac-Toe, swaps X/O and the initial turn. Both players are sent
+`REMATCH_STARTED` and redirect to `/match/{newMatchId}`.
+
+| Status/code | Trigger |
+| --- | --- |
+| `403 NOT_PARTICIPANT` | The caller did not play in the finished match. |
+| `404 MATCH_NOT_FOUND` | The match is unknown or no stored finished match exists. |
+| `409 MATCH_STILL_RUNNING` | The rematch action targets a live match. |
+| `409 REMATCH_NOT_AVAILABLE` | The request is duplicate, invalid, already started, declined, cancelled, or timed out. |

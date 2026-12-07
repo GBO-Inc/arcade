@@ -1,6 +1,7 @@
 package com.arcade.backend.match;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.stereotype.Component;
@@ -22,5 +23,10 @@ public class InMemoryMatchResultStore implements MatchResultStore {
   @Override
   public boolean existsByMatchId(UUID matchId) {
     return results.stream().anyMatch(r -> r.matchId().equals(matchId));
+  }
+
+  @Override
+  public Optional<MatchFinalResult> findByMatchId(UUID matchId) {
+    return results.stream().filter(r -> r.matchId().equals(matchId)).findFirst();
   }
 }

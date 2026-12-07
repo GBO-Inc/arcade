@@ -27,12 +27,12 @@ public class MatchService implements DisposableBean {
   private final MatchResultStore resultStore;
   private final MatchEventPublisher eventPublisher;
   private final MatchRecorder recorder;
+  private final FinishedMatchStore finishedMatches;
   private final Clock clock;
   private final Duration disconnectTimeout;
   private final RandomGenerator random;
   private final ScheduledExecutorService scheduler;
 
-  @Autowired
   public MatchService(
       MatchRepository matches,
       GameEngineRegistry engineRegistry,
@@ -47,6 +47,29 @@ public class MatchService implements DisposableBean {
         resultStore,
         eventPublisher,
         recorder,
+        null,
+        clock,
+        disconnectTimeout,
+        new SecureRandom());
+  }
+
+  @Autowired
+  public MatchService(
+      MatchRepository matches,
+      GameEngineRegistry engineRegistry,
+      MatchResultStore resultStore,
+      MatchEventPublisher eventPublisher,
+      MatchRecorder recorder,
+      FinishedMatchStore finishedMatches,
+      Clock clock,
+      @Value("${arcade.match.disconnect-timeout:60s}") Duration disconnectTimeout) {
+    this(
+        matches,
+        engineRegistry,
+        resultStore,
+        eventPublisher,
+        recorder,
+        finishedMatches,
         clock,
         disconnectTimeout,
         new SecureRandom());
@@ -61,11 +84,34 @@ public class MatchService implements DisposableBean {
       Clock clock,
       Duration disconnectTimeout,
       RandomGenerator random) {
+    this(
+        matches,
+        engineRegistry,
+        resultStore,
+        eventPublisher,
+        recorder,
+        null,
+        clock,
+        disconnectTimeout,
+        random);
+  }
+
+  MatchService(
+      MatchRepository matches,
+      GameEngineRegistry engineRegistry,
+      MatchResultStore resultStore,
+      MatchEventPublisher eventPublisher,
+      MatchRecorder recorder,
+      FinishedMatchStore finishedMatches,
+      Clock clock,
+      Duration disconnectTimeout,
+      RandomGenerator random) {
     this.matches = matches;
     this.engineRegistry = engineRegistry;
     this.resultStore = resultStore;
     this.eventPublisher = eventPublisher;
     this.recorder = recorder;
+    this.finishedMatches = finishedMatches;
     this.clock = clock;
     this.disconnectTimeout = disconnectTimeout;
     this.random = random;
@@ -95,6 +141,45 @@ public class MatchService implements DisposableBean {
         new Match<>(UUID.randomUUID(), roomId, gameType, orderedPlayers, initialState);
     matches.save(match);
     return match;
+  }
+
+  public FinishedMatch validateRematchMatch(UUID matchId, String callerId) {
+    matches
+        .findById(matchId)
+        .ifPresent(match -> {
+          throw MatchException.matchStillRunning();
+        });
+    if (finishedMatches == null) {
+      throw MatchException.notFound();
+    }
+    FinishedMatch match = finishedMatches.findById(matchId).orElseThrow(MatchException::notFound);
+    boolean participant =
+        match.players().stream().anyMatch(player -> player.userId().equals(callerId));
+    if (!participant) {
+      throw MatchException.notParticipant();
+    }
+    return match;
+  }
+
+  public UUID createRematch(UUID matchId, String callerId) {
+    FinishedMatch finished = validateRematchMatch(matchId, callerId);
+    List<FinishedMatch.Player> seats = finished.players();
+    if (seats.size() != 2) {
+      throw MatchException.rematchNotAvailable();
+    }
+    List<String> swappedSeats = List.of(seats.get(1).userId(), seats.get(0).userId());
+    long roomId = resultStore.findByMatchId(matchId).map(MatchFinalResult::roomId).orElse(0L);
+    return createFromFinishedMatch(roomId, finished.game(), swappedSeats);
+  }
+
+  private <TState, TMove> UUID createFromFinishedMatch(
+      long roomId, GameType gameType, List<String> orderedPlayers) {
+    GameEngine<TState, TMove, String> engine = engineRegistry.get(gameType);
+    TState initialState = engine.initialState(orderedPlayers);
+    Match<TState, TMove> match =
+        new Match<>(UUID.randomUUID(), roomId, gameType, orderedPlayers, initialState);
+    matches.save(match);
+    return match.getId();
   }
 
   /** A player left the full room before the match started, so this match can never begin. */
@@ -223,6 +308,10 @@ public class MatchService implements DisposableBean {
     } finally {
       match.getLock().unlock();
     }
+  }
+
+  public Match<?, ?> getLiveMatchForRematch(UUID matchId) {
+    return getMatchOrThrow(matchId);
   }
 
   private void scheduleAbandonOnTimeout(Match<?, ?> match, String playerId) {

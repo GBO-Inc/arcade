@@ -35,6 +35,15 @@ public class MatchException extends ErrorResponseException {
     return new MatchException(HttpStatus.CONFLICT, "MATCH_FINISHED", "Match has already finished");
   }
 
+  public static MatchException matchStillRunning() {
+    return new MatchException(HttpStatus.CONFLICT, "MATCH_STILL_RUNNING", "Match is still running");
+  }
+
+  public static MatchException rematchNotAvailable() {
+    return new MatchException(
+        HttpStatus.CONFLICT, "REMATCH_NOT_AVAILABLE", "A rematch is not available");
+  }
+
   public static MatchException notYourTurn() {
     return new MatchException(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "Not your turn");
   }
