@@ -266,6 +266,9 @@ class MatchMovePipelineIT extends AbstractIntegrationTest {
     JsonNode disconnectStateB = topicB.poll(5, TimeUnit.SECONDS);
     assertThat(disconnectStateB).isNotNull();
     assertThat(disconnectStateB.get("moveCount").asInt()).isEqualTo(0);
+    assertThat(disconnectStateB.get("connectedPlayers"))
+        .extracting(JsonNode::asText)
+        .containsExactly(playerB);
 
     // Client B (first player, X) makes a valid move while A is offline
     sessionB.send(moveDest, Map.of("row", 0, "col", 0));
@@ -275,24 +278,25 @@ class MatchMovePipelineIT extends AbstractIntegrationTest {
     assertThat(moveMsgB.get("match").get("state").get("board").get(0).get(0).asText())
         .isEqualTo("X");
 
-    // Client A reconnects and subscribes to the match topic
+    // Client A reconnects and subscribes to the match topic. B, subscribed all along, is told.
+    // A's own copy of that snapshot can race its SUBSCRIBE in the broker, which is why the page
+    // also loads the match over REST; that load is checked through getState.
     StompSession reconnectedSessionA = connectAs(playerA);
-    BlockingQueue<JsonNode> topicA = new LinkedBlockingQueue<>();
-    reconnectedSessionA.subscribe(topicDest, handler(JsonNode.class, topicA));
-
-    JsonNode stateAfterReconnect = topicA.poll(1, TimeUnit.SECONDS);
-    if (stateAfterReconnect == null) {
-      matchService.connectPlayer(matchId, playerA);
-      stateAfterReconnect = topicA.poll(5, TimeUnit.SECONDS);
-    }
-    assertThat(stateAfterReconnect).isNotNull();
-    assertThat(stateAfterReconnect.get("moveCount").asInt()).isEqualTo(1);
-    assertThat(stateAfterReconnect.get("state").get("board").get(0).get(0).asText()).isEqualTo("X");
-    assertThat(stateAfterReconnect.get("currentTurnPlayerId").asText()).isEqualTo(playerA);
+    reconnectedSessionA.subscribe(topicDest, handler(JsonNode.class, new LinkedBlockingQueue<>()));
 
     JsonNode reconnectStateB = topicB.poll(5, TimeUnit.SECONDS);
     assertThat(reconnectStateB).isNotNull();
     assertThat(reconnectStateB.get("moveCount").asInt()).isEqualTo(1);
+    assertThat(reconnectStateB.get("connectedPlayers"))
+        .extracting(JsonNode::asText)
+        .containsExactlyInAnyOrder(playerA, playerB);
+    assertThat(reconnectStateB.get("state").get("board").get(0).get(0).asText()).isEqualTo("X");
+
+    MatchStateResponse stateAfterReconnect = matchService.getState(matchId, playerA);
+    assertThat(stateAfterReconnect.moveCount()).isEqualTo(1);
+    assertThat(stateAfterReconnect.currentTurnPlayerId()).isEqualTo(playerA);
+    assertThat(stateAfterReconnect.status()).isEqualTo(MatchStatus.IN_PROGRESS);
+    assertThat(topicB.poll(300, TimeUnit.MILLISECONDS)).isNull();
 
     reconnectedSessionA.disconnect();
     sessionB.disconnect();

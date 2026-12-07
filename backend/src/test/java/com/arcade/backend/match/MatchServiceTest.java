@@ -341,7 +341,7 @@ class MatchServiceTest {
   }
 
   @Test
-  void matchIsClosedAsAbandonedAfterTimeoutWhenPlayerStaysDisconnected() throws Exception {
+  void opponentWinsWhenPlayerStaysDisconnectedPastTimeout() throws Exception {
     service.destroy();
     service =
         new MatchService(
@@ -362,9 +362,54 @@ class MatchServiceTest {
     assertThat(match.getStatus()).isEqualTo(MatchStatus.ABANDONED);
     assertThat(repository.count()).isZero();
     assertThat(eventPublisher.published).hasSize(1);
+    assertThat(eventPublisher.published.get(0).outcome()).isEqualTo(MatchFinalResult.Outcome.WIN);
+    assertThat(eventPublisher.published.get(0).winnerId()).isEqualTo("202");
+    assertThat(eventPublisher.published.get(0).reason()).isEqualTo("Opponent disconnected");
+  }
+
+  @Test
+  void matchIsAbandonedWithoutWinnerWhenBothPlayersStayDisconnected() throws Exception {
+    service.destroy();
+    service = serviceWithDisconnectTimeout(Duration.ofMillis(80));
+
+    Match<DummyState, DummyMove> match = startDummyMatch(1L, "101", "202");
+
+    service.disconnectPlayer(match.getId(), "202");
+    service.disconnectPlayer(match.getId(), "101");
+    Thread.sleep(200);
+
+    assertThat(match.getStatus()).isEqualTo(MatchStatus.ABANDONED);
+    assertThat(eventPublisher.published).hasSize(1);
     assertThat(eventPublisher.published.get(0).outcome())
         .isEqualTo(MatchFinalResult.Outcome.ABANDONED);
-    assertThat(eventPublisher.published.get(0).winnerId()).isEqualTo("202");
+    assertThat(eventPublisher.published.get(0).winnerId()).isNull();
+  }
+
+  @Test
+  void reconnectingWithinTheGracePeriodKeepsTheMatchGoing() throws Exception {
+    service.destroy();
+    service = serviceWithDisconnectTimeout(Duration.ofMillis(150));
+
+    Match<DummyState, DummyMove> match = startDummyMatch(1L, "101", "202");
+
+    service.disconnectPlayer(match.getId(), "101");
+    service.connectPlayer(match.getId(), "101");
+    Thread.sleep(300);
+
+    assertThat(match.getStatus()).isEqualTo(MatchStatus.IN_PROGRESS);
+    assertThat(eventPublisher.published).isEmpty();
+  }
+
+  private MatchService serviceWithDisconnectTimeout(Duration timeout) {
+    return new MatchService(
+        repository,
+        registry,
+        resultStore,
+        eventPublisher,
+        recorder,
+        Clock.systemUTC(),
+        timeout,
+        new FixedBooleanRandom(true));
   }
 
   private void playToWin(UUID matchId, String p1, String p2) {

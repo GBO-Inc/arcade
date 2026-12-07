@@ -235,6 +235,7 @@ describe('MatchPage', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
+
   describe('turn indicator', () => {
     it('says it is my turn when the server says so', async () => {
       await openMatch();
@@ -284,6 +285,31 @@ describe('MatchPage', () => {
 
       expect(screen.getByTestId('turn-indicator')).toHaveTextContent(
         "Bob's turn",
+      );
+    });
+
+    it('takes only who is connected from an older state', async () => {
+      await openMatch();
+      deliver(
+        TOPIC,
+        moveEvent({
+          status: 'FINISHED',
+          currentTurnPlayerId: null,
+          moveCount: 3,
+        }),
+      );
+
+      deliver(TOPIC, {
+        ...MATCH,
+        connectedPlayers: ['7'],
+        moveCount: 2,
+      });
+
+      expect(screen.getByRole('group', { name: 'Bob' })).toHaveTextContent(
+        'disconnected',
+      );
+      expect(screen.getByTestId('turn-indicator')).toHaveTextContent(
+        'Match over',
       );
     });
   });

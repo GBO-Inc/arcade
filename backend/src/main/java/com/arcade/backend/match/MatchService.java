@@ -40,7 +40,7 @@ public class MatchService implements DisposableBean {
       MatchEventPublisher eventPublisher,
       MatchRecorder recorder,
       Clock clock,
-      @Value("${arcade.match.disconnect-timeout:30s}") Duration disconnectTimeout) {
+      @Value("${arcade.match.disconnect-timeout:60s}") Duration disconnectTimeout) {
     this(
         matches,
         engineRegistry,
@@ -250,15 +250,26 @@ public class MatchService implements DisposableBean {
                     .filter(p -> !p.equals(disconnectedPlayerId) && match.isPlayerConnected(p))
                     .findFirst()
                     .orElse(null);
+            // The contract only carries a winner on WIN, so a player who stayed connected wins
+            // the match outright; the match itself still ends as ABANDONED.
             MatchFinalResult abandonedResult =
-                new MatchFinalResult(
-                    match.getId(),
-                    match.getRoomId(),
-                    match.getGameType(),
-                    match.getPlayers(),
-                    MatchFinalResult.Outcome.ABANDONED,
-                    winnerId,
-                    winnerId != null ? "Opponent disconnected" : "All players disconnected");
+                winnerId != null
+                    ? new MatchFinalResult(
+                        match.getId(),
+                        match.getRoomId(),
+                        match.getGameType(),
+                        match.getPlayers(),
+                        MatchFinalResult.Outcome.WIN,
+                        winnerId,
+                        "Opponent disconnected")
+                    : new MatchFinalResult(
+                        match.getId(),
+                        match.getRoomId(),
+                        match.getGameType(),
+                        match.getPlayers(),
+                        MatchFinalResult.Outcome.ABANDONED,
+                        null,
+                        "All players disconnected");
             finalizeMatch(match, abandonedResult);
           } finally {
             match.getLock().unlock();

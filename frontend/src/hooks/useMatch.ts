@@ -36,7 +36,10 @@ function describeFailure(error: unknown): MatchLoad {
   };
 }
 
-/** Never goes back to an older game move state, while keeping latest connection info. */
+/**
+ * Never goes back to an older state, e.g. the snapshot sent on subscribing after a move event.
+ * Only who is connected is taken from an older snapshot, because that can change without a move.
+ */
 function mergeMatchState(
   current: MatchState,
   incoming: MatchState,
@@ -46,7 +49,6 @@ function mergeMatchState(
   }
   return {
     ...current,
-    status: incoming.status,
     connectedPlayers: incoming.connectedPlayers ?? current.connectedPlayers,
   };
 }

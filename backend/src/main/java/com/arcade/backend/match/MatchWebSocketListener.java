@@ -3,7 +3,6 @@ package com.arcade.backend.match;
 import java.security.Principal;
 import java.util.UUID;
 import org.springframework.context.event.EventListener;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
@@ -15,12 +14,9 @@ public class MatchWebSocketListener {
   private static final String MATCH_TOPIC_PREFIX = "/topic/matches/";
 
   private final MatchService matchService;
-  private final SimpMessagingTemplate messagingTemplate;
 
-  public MatchWebSocketListener(
-      MatchService matchService, SimpMessagingTemplate messagingTemplate) {
+  public MatchWebSocketListener(MatchService matchService) {
     this.matchService = matchService;
-    this.messagingTemplate = messagingTemplate;
   }
 
   @EventListener
@@ -40,8 +36,8 @@ public class MatchWebSocketListener {
       return;
     }
 
-    MatchStateResponse state = matchService.connectPlayer(matchId, user.getName());
-    messagingTemplate.convertAndSend(destination, state);
+    // connectPlayer broadcasts the snapshot on the topic, to this subscriber and the opponent.
+    matchService.connectPlayer(matchId, user.getName());
   }
 
   @EventListener
