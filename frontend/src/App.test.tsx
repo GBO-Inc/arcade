@@ -39,7 +39,9 @@ describe('App routing', () => {
             ? []
             : url.includes('/api/leaderboard')
               ? { game: 'TIC_TAC_TOE', entries: [], me: null }
-              : { id: 1 };
+              : url.includes('/api/matches/mine')
+                ? { items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }
+                : { id: 1 };
         return Promise.resolve(
           new Response(JSON.stringify(body), {
             headers: { 'Content-Type': 'application/json' },

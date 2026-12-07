@@ -65,3 +65,54 @@ export interface LeaderboardResponse {
   entries: LeaderboardEntry[];
   me: LeaderboardEntry | null;
 }
+
+/** What a finished match meant for one player. */
+export type PlayerOutcome = 'WIN' | 'LOSS' | 'DRAW' | 'ABANDONED';
+
+/** How a stored match ended. */
+export type MatchEndReason =
+  'WIN' | 'DRAW' | 'RESIGNED' | 'TIMEOUT' | 'ABANDONED';
+
+/** One row of `GET /api/matches/mine`, seen from the caller's side. */
+export interface MatchHistoryItem {
+  matchId: string;
+  game: GameType;
+  outcome: PlayerOutcome;
+  result: MatchEndReason;
+  opponentId: number | null;
+  opponentName: string | null;
+  finishedAt: string;
+  moveCount: number;
+}
+
+/** `GET /api/matches/mine?page=&size=&game=`. `page` starts at 0; `size` is at most 50. */
+export interface MatchHistoryPage {
+  items: MatchHistoryItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** `GET /api/matches/{id}/record`: a stored match with every move, for its players only. */
+export interface MatchRecord {
+  matchId: string;
+  game: GameType;
+  status: 'FINISHED' | 'ABANDONED';
+  result: MatchEndReason;
+  startedAt: string | null;
+  finishedAt: string;
+  players: {
+    userId: number;
+    displayName: string;
+    seat: number;
+    outcome: PlayerOutcome;
+  }[];
+  /** `move` is the game's own move shape, e.g. `{ row, col }` for tic-tac-toe. */
+  moves: {
+    number: number;
+    playerId: number;
+    move: unknown;
+    playedAt: string;
+  }[];
+}

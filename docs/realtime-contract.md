@@ -425,3 +425,78 @@ Totals come from the persistent `player_stats` table, which is updated in the sa
 - Players with no finished games are not listed.
 - A win, loss or draw counts once per finished match. Abandoned matches count for nobody, not even in `gamesPlayed`.
 - **Errors** (`ErrorResponse` body): `400` for an unknown `game` or a `limit` outside 1 to 100, `401` for a missing or invalid token.
+
+---
+
+## 11. REST: Match History
+
+Read from the stored `matches`, `match_players` and `match_moves` tables. Only finished matches are listed; live matches stay in memory until they end.
+
+### 11.1 The caller's matches
+
+- **Request:** `GET /api/matches/mine?page=0&size=20&game=TIC_TAC_TOE` with `Authorization: Bearer <jwt>`.
+  - `page`: 0 or more, default 0.
+  - `size`: 1 or more, default 20. A size above 50 is lowered to 50; the response's `size` shows the size used.
+  - `game`: a `GameType`. Leave it out to list every game.
+- **Response `200`:** `MatchHistoryPage`.
+
+<!-- type: MatchHistoryPage -->
+```json
+{
+  "items": [
+    {
+      "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+      "game": "TIC_TAC_TOE",
+      "outcome": "WIN",
+      "result": "WIN",
+      "opponentId": 8,
+      "opponentName": "Bob",
+      "finishedAt": "2026-12-01T12:00:00Z",
+      "moveCount": 5
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+- Items are the caller's own matches only, newest `finishedAt` first.
+- `outcome` is what the match meant for the caller (`WIN`, `LOSS`, `DRAW`, `ABANDONED`). `result` is how the match ended (`WIN`, `DRAW`, `RESIGNED`, `TIMEOUT`, `ABANDONED`).
+- **Errors** (`ErrorResponse` body): `400` for a negative `page`, a `size` below 1 or an unknown `game`, `401` for a missing or invalid token.
+
+### 11.2 One finished match with its moves
+
+`GET /api/matches/{id}` (section 9) already returns the live state of a match in progress, so a stored match has its own path.
+
+- **Request:** `GET /api/matches/{id}/record` with `Authorization: Bearer <jwt>`.
+- **Response `200`:** `MatchRecord`. Players are ordered by seat (seat 0 moved first), moves by `number`, starting at 1. `move` is the game's own move shape, the same as in `MatchMoveRequest`.
+
+<!-- type: MatchRecord -->
+```json
+{
+  "matchId": "8b1e2f0c-4d5a-4e6b-9c7d-1a2b3c4d5e6f",
+  "game": "TIC_TAC_TOE",
+  "status": "FINISHED",
+  "result": "WIN",
+  "startedAt": "2026-12-01T11:50:00Z",
+  "finishedAt": "2026-12-01T12:00:00Z",
+  "players": [
+    { "userId": 7, "displayName": "Alice", "seat": 0, "outcome": "WIN" },
+    { "userId": 8, "displayName": "Bob", "seat": 1, "outcome": "LOSS" }
+  ],
+  "moves": [
+    { "number": 1, "playerId": 7, "move": { "row": 0, "col": 0 }, "playedAt": "2026-12-01T11:50:05Z" }
+  ]
+}
+```
+
+- `startedAt` is `null` for a match abandoned before both players connected.
+- **Errors** (`ErrorResponse` body):
+
+| Status | Trigger |
+| --- | --- |
+| `401` | Missing or invalid token. |
+| `403` | The authenticated user is not one of the players. |
+| `404` | No stored match with this ID. A match still in progress is not stored yet. |

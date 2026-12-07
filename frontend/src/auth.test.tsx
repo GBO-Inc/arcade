@@ -23,6 +23,14 @@ const IN_PROGRESS_MATCH = {
   moveCount: 0,
 };
 
+const EMPTY_HISTORY = {
+  items: [],
+  page: 0,
+  size: 20,
+  totalItems: 0,
+  totalPages: 0,
+};
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -115,12 +123,19 @@ describe('authentication', () => {
 
   it('logs out after any API call returns 401', async () => {
     localStorage.setItem(ACCESS_TOKEN_KEY, 'valid-token');
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse({ id: 7, email: 'player@example.com' }),
-      )
-      .mockResolvedValueOnce(jsonResponse({ message: 'Unauthorized' }, 401));
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/private')) {
+        return Promise.resolve(jsonResponse({ message: 'Unauthorized' }, 401));
+      }
+      return Promise.resolve(
+        jsonResponse(
+          url.includes('/api/matches/mine')
+            ? EMPTY_HISTORY
+            : { id: 7, email: 'player@example.com' },
+        ),
+      );
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     function TriggerUnauthorizedRequest() {
@@ -165,6 +180,9 @@ describe('authentication', () => {
             ? jsonResponse({ detail: 'Invalid username or password' }, 401)
             : jsonResponse({ accessToken: 'new-token' }),
         );
+      }
+      if (String(input).includes('/api/matches/mine')) {
+        return Promise.resolve(jsonResponse(EMPTY_HISTORY));
       }
 
       return Promise.resolve(jsonResponse({ id: 7, username: 'player1' }));
@@ -251,7 +269,9 @@ describe('authentication', () => {
               ? []
               : String(input).includes('/api/leaderboard')
                 ? { game: 'TIC_TAC_TOE', entries: [], me: null }
-                : { id: 7, username: 'player1' },
+                : String(input).includes('/api/matches/mine')
+                  ? EMPTY_HISTORY
+                  : { id: 7, username: 'player1' },
           ),
         ),
       );
