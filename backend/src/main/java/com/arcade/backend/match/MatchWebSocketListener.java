@@ -15,11 +15,15 @@ public class MatchWebSocketListener {
   private static final String MATCH_TOPIC_PREFIX = "/topic/matches/";
 
   private final MatchService matchService;
+  private final RematchService rematchService;
   private final SimpMessagingTemplate messagingTemplate;
 
   public MatchWebSocketListener(
-      MatchService matchService, SimpMessagingTemplate messagingTemplate) {
+      MatchService matchService,
+      RematchService rematchService,
+      SimpMessagingTemplate messagingTemplate) {
     this.matchService = matchService;
+    this.rematchService = rematchService;
     this.messagingTemplate = messagingTemplate;
   }
 
@@ -49,6 +53,7 @@ public class MatchWebSocketListener {
     StompHeaderAccessor accessor = StompHeaderAccessor.wrap(event.getMessage());
     Principal user = accessor.getUser();
     if (user != null) {
+      rematchService.handlePlayerDisconnected(user.getName());
       matchService.handlePlayerSessionClosed(user.getName());
     }
   }

@@ -19,14 +19,17 @@ import org.springframework.stereotype.Controller;
 public class MatchWebSocketController {
 
   private final MatchService matchService;
+  private final RematchService rematchService;
   private final ObjectMapper objectMapper;
   private final SimpMessagingTemplate messagingTemplate;
 
   public MatchWebSocketController(
       MatchService matchService,
+      RematchService rematchService,
       ObjectMapper objectMapper,
       SimpMessagingTemplate messagingTemplate) {
     this.matchService = matchService;
+    this.rematchService = rematchService;
     this.objectMapper = objectMapper;
     this.messagingTemplate = messagingTemplate;
   }
@@ -37,6 +40,26 @@ public class MatchWebSocketController {
     GameType gameType = matchService.getMatchGameType(matchId);
     Object move = deserializeMove(gameType, payload);
     matchService.submitMove(matchId, principal.getName(), move);
+  }
+
+  @MessageMapping("/match/{id}/rematch/request")
+  public void requestRematch(@DestinationVariable("id") UUID matchId, Principal principal) {
+    rematchService.request(matchId, principal.getName());
+  }
+
+  @MessageMapping("/match/{id}/rematch/accept")
+  public void acceptRematch(@DestinationVariable("id") UUID matchId, Principal principal) {
+    rematchService.accept(matchId, principal.getName());
+  }
+
+  @MessageMapping("/match/{id}/rematch/decline")
+  public void declineRematch(@DestinationVariable("id") UUID matchId, Principal principal) {
+    rematchService.decline(matchId, principal.getName());
+  }
+
+  @MessageMapping("/match/{id}/rematch/cancel")
+  public void cancelRematch(@DestinationVariable("id") UUID matchId, Principal principal) {
+    rematchService.cancel(matchId, principal.getName());
   }
 
   @MessageExceptionHandler(MatchException.class)

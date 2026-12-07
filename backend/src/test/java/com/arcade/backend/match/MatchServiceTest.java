@@ -52,6 +52,7 @@ class MatchServiceTest {
             resultStore,
             eventPublisher,
             recorder,
+            finishedMatches,
             Clock.systemUTC(),
             Duration.ofSeconds(30),
             new FixedBooleanRandom(true));
@@ -225,6 +226,38 @@ class MatchServiceTest {
     assertThatThrownBy(() -> service.submitMove(match.getId(), "202", new DummyMove("202")))
         .isInstanceOf(MatchException.class)
         .hasMessageContaining("already finished");
+  }
+
+  @Test
+  void createRematchRejectsRunningUnknownAndNonParticipantMatches() {
+    Match<DummyState, DummyMove> running = startDummyMatch(12L, "101", "202");
+
+    assertThatThrownBy(() -> service.createRematch(running.getId(), "101"))
+        .isInstanceOf(MatchException.class)
+        .extracting(ex -> ((MatchException) ex).getCode())
+        .isEqualTo("MATCH_STILL_RUNNING");
+    assertThatThrownBy(() -> service.createRematch(UUID.randomUUID(), "101"))
+        .isInstanceOf(MatchException.class)
+        .extracting(ex -> ((MatchException) ex).getCode())
+        .isEqualTo("MATCH_NOT_FOUND");
+  }
+
+  @Test
+  void createRematchSwapsStoredSeatsAndStartingPlayer() {
+    Match<DummyState, DummyMove> match = startDummyMatch(13L, "101", "202");
+    playToWin(match.getId(), "101", "202");
+    FinishedMatch finished = finishedMatches.saved.get(0);
+
+    UUID rematchId = service.createRematch(finished.id(), "202");
+    Match<?, ?> rematch = repository.findById(rematchId).orElseThrow();
+
+    assertThat(rematch.getGameType()).isEqualTo(GameType.TIC_TAC_TOE);
+    assertThat(rematch.getPlayers()).containsExactly("202", "101");
+    assertThat(rematch.getCurrentTurnPlayerId()).isEqualTo("202");
+    assertThatThrownBy(() -> service.createRematch(finished.id(), "303"))
+        .isInstanceOf(MatchException.class)
+        .extracting(ex -> ((MatchException) ex).getCode())
+        .isEqualTo("NOT_PARTICIPANT");
   }
 
   @Test
