@@ -22,7 +22,8 @@ function failure(error: unknown): RoomLoad {
 
 /**
  * Loads a room, then follows its topic. The page only shows what the server sent. The room is
- * loaded again after a reconnect, because events sent while offline are lost.
+ * loaded again every time the socket connects, because events sent while it was not subscribed
+ * are lost.
  */
 export function useWaitingRoom(
   roomId: string,
@@ -65,14 +66,8 @@ export function useWaitingRoom(
     }
   }, [applyRoom, roomId]);
 
-  useEffect(() => {
-    active.current = true;
-    void refresh();
-    return () => {
-      active.current = false;
-    };
-  }, [refresh]);
-
+  // Declared before the load below, so with an open socket the topic is subscribed before the
+  // room is fetched and a change between the two cannot be missed.
   useEffect(
     () =>
       subscribe(`/topic/rooms/${roomId}`, (body) => {
@@ -89,7 +84,17 @@ export function useWaitingRoom(
   );
 
   useEffect(() => {
-    if (previousStatus.current === 'reconnecting' && status === 'connected') {
+    active.current = true;
+    void refresh();
+    return () => {
+      active.current = false;
+    };
+  }, [refresh]);
+
+  // Until the socket connects the topic is not subscribed, so whatever happened before, on the
+  // first connect as on a reconnect, is only known by loading the room again.
+  useEffect(() => {
+    if (previousStatus.current !== 'connected' && status === 'connected') {
       void refresh();
     }
     previousStatus.current = status;
