@@ -10,6 +10,7 @@ public record MatchStateResponse(
     GameType gameType,
     MatchStatus status,
     List<String> players,
+    List<String> connectedPlayers,
     String currentTurnPlayerId,
     Object state,
     int moveCount) {
@@ -21,6 +22,7 @@ public record MatchStateResponse(
         match.getGameType(),
         match.getStatus(),
         match.getPlayers(),
+        List.copyOf(match.getConnectedPlayers()),
         match.getCurrentTurnPlayerId(),
         match.getState(),
         match.getMoves().size());

@@ -4,8 +4,10 @@ import com.arcade.backend.lobby.GameType;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
@@ -21,11 +23,11 @@ public class Match<TState, TMove> {
   private final Set<String> connectedPlayers = new HashSet<>();
   private final List<PlayedMove<TMove>> moves = new ArrayList<>();
   private final ReentrantLock lock = new ReentrantLock();
+  private final Map<String, ScheduledFuture<?>> disconnectTimeoutTasks = new HashMap<>();
 
   private TState state;
   private String currentTurnPlayerId;
   private boolean resultPublished = false;
-  private ScheduledFuture<?> disconnectTimeoutTask;
   private Instant startedAt;
   private Instant finishedAt;
 
@@ -111,7 +113,7 @@ public class Match<TState, TMove> {
       return;
     }
     connectedPlayers.add(playerId);
-    cancelDisconnectTimeout();
+    cancelDisconnectTimeout(playerId);
     if (stateMachine.getCurrentState() == MatchStatus.WAITING
         && connectedPlayers.containsAll(players)) {
       stateMachine.transitionTo(MatchStatus.IN_PROGRESS);
@@ -119,29 +121,39 @@ public class Match<TState, TMove> {
     }
   }
 
-  /** Returns true if the match is active (not terminal) and now has zero connected players. */
+  /** Returns true if the player was an active participant and is now marked disconnected. */
   public boolean markPlayerDisconnected(String playerId) {
     if (!players.contains(playerId) || isTerminal()) {
       return false;
     }
-    connectedPlayers.remove(playerId);
-    return connectedPlayers.isEmpty();
+    return connectedPlayers.remove(playerId);
+  }
+
+  public boolean isPlayerConnected(String playerId) {
+    return connectedPlayers.contains(playerId);
+  }
+
+  public void setDisconnectTimeoutTask(String playerId, ScheduledFuture<?> task) {
+    cancelDisconnectTimeout(playerId);
+    disconnectTimeoutTasks.put(playerId, task);
+  }
+
+  public void cancelDisconnectTimeout(String playerId) {
+    ScheduledFuture<?> existing = disconnectTimeoutTasks.remove(playerId);
+    if (existing != null) {
+      existing.cancel(false);
+    }
+  }
+
+  public void cancelAllDisconnectTimeouts() {
+    for (ScheduledFuture<?> task : disconnectTimeoutTasks.values()) {
+      task.cancel(false);
+    }
+    disconnectTimeoutTasks.clear();
   }
 
   public boolean areAllPlayersDisconnected() {
     return connectedPlayers.isEmpty();
-  }
-
-  public void setDisconnectTimeoutTask(ScheduledFuture<?> task) {
-    cancelDisconnectTimeout();
-    this.disconnectTimeoutTask = task;
-  }
-
-  public void cancelDisconnectTimeout() {
-    if (this.disconnectTimeoutTask != null) {
-      this.disconnectTimeoutTask.cancel(false);
-      this.disconnectTimeoutTask = null;
-    }
   }
 
   public void recordMove(TMove move, TState newState, Instant playedAt) {
@@ -152,13 +164,13 @@ public class Match<TState, TMove> {
   }
 
   public void finish(Instant now) {
-    cancelDisconnectTimeout();
+    cancelAllDisconnectTimeouts();
     stateMachine.transitionTo(MatchStatus.FINISHED);
     finishedAt = now;
   }
 
   public void abandon(Instant now) {
-    cancelDisconnectTimeout();
+    cancelAllDisconnectTimeouts();
     stateMachine.transitionTo(MatchStatus.ABANDONED);
     finishedAt = now;
   }

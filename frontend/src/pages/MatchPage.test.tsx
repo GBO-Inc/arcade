@@ -223,6 +223,17 @@ describe('MatchPage', () => {
         'No board is registered for UNREGISTERED_GAME.',
       );
     });
+
+    it('shows disconnected status for an offline opponent without opening the result dialog', async () => {
+      await openMatch({
+        ...MATCH,
+        connectedPlayers: ['7'],
+      });
+
+      const bob = screen.getByRole('group', { name: 'Bob' });
+      expect(bob).toHaveTextContent('disconnected');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   describe('turn indicator', () => {
@@ -274,6 +285,31 @@ describe('MatchPage', () => {
 
       expect(screen.getByTestId('turn-indicator')).toHaveTextContent(
         "Bob's turn",
+      );
+    });
+
+    it('takes only who is connected from an older state', async () => {
+      await openMatch();
+      deliver(
+        TOPIC,
+        moveEvent({
+          status: 'FINISHED',
+          currentTurnPlayerId: null,
+          moveCount: 3,
+        }),
+      );
+
+      deliver(TOPIC, {
+        ...MATCH,
+        connectedPlayers: ['7'],
+        moveCount: 2,
+      });
+
+      expect(screen.getByRole('group', { name: 'Bob' })).toHaveTextContent(
+        'disconnected',
+      );
+      expect(screen.getByTestId('turn-indicator')).toHaveTextContent(
+        'Match over',
       );
     });
   });

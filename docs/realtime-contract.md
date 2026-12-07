@@ -148,7 +148,9 @@ open `/match/{matchId}`.
 
 ### 4.1 Match State Snapshot (Server -> Both Players)
 - **Destination:** `/topic/matches/{matchId}`
-- **Trigger:** Published when a match starts or when full state is broadcast.
+- **Trigger:** Published every time a player subscribes to the match topic (connect, page reload,
+  reconnect) and every time a player's connection drops. Both players receive it, so the
+  opponent learns about the disconnect or the return.
 - **Payload (`MatchStateResponse`):**
 
 <!-- type: MatchStateResponse -->
@@ -159,6 +161,7 @@ open `/match/{matchId}`.
   "gameType": "TIC_TAC_TOE",
   "status": "IN_PROGRESS",
   "players": ["player-1", "player-2"],
+  "connectedPlayers": ["player-1"],
   "currentTurnPlayerId": "player-1",
   "state": {
     "board": [
@@ -173,6 +176,19 @@ open `/match/{matchId}`.
   "moveCount": 0
 }
 ```
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `connectedPlayers` | `string[]` | Players with an open connection to the match. A player missing here is shown to the opponent as disconnected. |
+
+A snapshot can arrive after a move event with a higher `moveCount`. Clients keep the newer board
+and take only `connectedPlayers` from the older snapshot.
+
+**Disconnects.** A player who stays disconnected for the grace period
+(`arcade.match.disconnect-timeout`, default 60 seconds) loses: the match ends as `ABANDONED` and
+the final result (4.4) has `outcome` `WIN`, the opponent as `winnerId` and the reason
+`Opponent disconnected`. If neither player is connected when the grace period ends, the outcome is
+`ABANDONED` with no winner. Reconnecting within the grace period cancels it.
 
 ---
 
